@@ -19,21 +19,24 @@ public enum NotificationActions {
     public static let blockIDKey = "block"
     static let alreadyAnsweredLine = "Already answered."
 
-    /// Connects (waiting at most `timeout`), opens the chat for this connection and sends the answer. A connection this
-    /// call opened is closed again. A payload or action this build cannot read counts as `.alreadyAnswered`, so the
-    /// notification is cleared rather than left to be tapped again.
+    /// Answers an approval on a connection of its own, so the app's live connection (and the chat it shows) is never
+    /// touched. Connects (waiting at most `timeout`), opens the chat for that connection, sends the answer and closes.
+    /// A payload or action this build cannot read, a phone that is no longer paired, and an approval the Mac no longer
+    /// knows all count as `.alreadyAnswered`: the notification is cleared rather than left to be tapped again.
     @MainActor
-    public static func handle(actionID: String, userInfo: [AnyHashable: Any], connection: MacConnection,
-                              timeout: Duration = .seconds(10)) async -> ActionResult {
+    public static func handle(actionID: String, userInfo: [AnyHashable: Any], credentials: any CredentialStore,
+                              timeout: Duration = .seconds(10),
+                              transport: @escaping () -> any LineTransport = { NWLineTransport() },
+                              clock: any Clock<Duration> = ContinuousClock()) async -> ActionResult {
         guard actionID == allow || actionID == deny,
               let chatText = userInfo[chatIDKey] as? String, let chatID = UUID(uuidString: chatText),
-              let blockID = userInfo[blockIDKey] as? String else { return .alreadyAnswered }
-        var opened = false
-        if case .connected = connection.state {} else {
-            guard await connectWithin(timeout, connection) else { return .unreachable }
-            opened = true
+              let blockID = userInfo[blockIDKey] as? String,
+              credentials.load() != nil else { return .alreadyAnswered }
+        let connection = MacConnection(credentials: credentials, transport: transport, clock: clock)
+        defer { connection.disconnect() }
+        guard await connectWithin(timeout, connection) else {
+            return connection.state == .notPaired ? .alreadyAnswered : .unreachable
         }
-        defer { if opened { connection.disconnect() } }
         do {
             guard case .ok = try await connection.request(.open(chatID: chatID)) else { return .alreadyAnswered }
             let reply = try await connection.request(actionID == allow ? .approve(blockID: blockID, always: false)
@@ -58,7 +61,6 @@ public enum NotificationActions {
         await connecting.value
         timer.cancel()
         if case .connected = connection.state { return true }
-        connection.disconnect()
         return false
     }
 }

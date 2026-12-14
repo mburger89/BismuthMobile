@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import BismuthMobileKit
 
-@Suite struct OfflineCacheTests {
+@MainActor @Suite struct OfflineCacheTests {
     func makeCache() -> (OfflineCache, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cache-\(UUID().uuidString)")
         return (OfflineCache(directory: dir), dir)
@@ -20,9 +20,9 @@ import Testing
         defer { try? FileManager.default.removeItem(at: dir) }
         let chats = (0..<25).map(chat)
         cache.save(chats: chats)
-        #expect(cache.chats() == Array(chats.prefix(20)))
+        #expect(cache.chats() == chats)
         for chat in chats { cache.save(chatID: chat.id, blocks: (0..<150).map(block)) }
-        // The 20 chats saved last keep their blocks, the 5 saved first lost theirs.
+        // The 20 chats opened last keep their blocks, the 5 opened first lost theirs; the list keeps all 25.
         for chat in chats.prefix(5) { #expect(cache.blocks(for: chat.id) == nil) }
         for chat in chats.suffix(20) {
             let kept = cache.blocks(for: chat.id)
@@ -32,7 +32,7 @@ import Testing
         }
     }
 
-    @Test func cacheClearedOnUnpair() async throws {
+    @Test func cacheClearedOnUnpair() throws {
         let (cache, dir) = makeCache()
         defer { try? FileManager.default.removeItem(at: dir) }
         let id = UUID()
@@ -41,17 +41,29 @@ import Testing
         let creds = PhoneCredentials(deviceID: UUID(), key: "k", macName: "Mac",
                                      invite: PairingInvite(host: "h", addresses: [], port: 1, macName: "Mac", code: "c", minVersion: 2, maxVersion: 2))
         let store = MemoryCredentialStore(creds)
-        let connection = await MacConnection(credentials: store)
-        try await connection.unpair(clearing: cache)
+        let connection = MacConnection(credentials: store)
+        try connection.unpair(clearing: cache)
         #expect(cache.chats().isEmpty)
         #expect(cache.blocks(for: id) == nil)
         #expect(store.load() == nil)
-        #expect(await connection.state == .notPaired)
+        #expect(connection.state == .notPaired)
     }
 
     @Test func missingCacheIsEmpty() {
         let (cache, _) = makeCache()
         #expect(cache.chats().isEmpty)
         #expect(cache.blocks(for: UUID()) == nil)
+    }
+
+    @Test func removeForgetsOneChat() {
+        let (cache, dir) = makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let chats = (0..<3).map(chat)
+        cache.save(chats: chats)
+        for chat in chats { cache.save(chatID: chat.id, blocks: [block(1)]) }
+        cache.remove(chatID: chats[1].id)
+        #expect(cache.chats() == [chats[0], chats[2]])
+        #expect(cache.blocks(for: chats[1].id) == nil)
+        #expect(cache.blocks(for: chats[0].id) != nil)
     }
 }

@@ -24,6 +24,9 @@ public final class ChatModel {
 
     static let snapshotBlocks = 100
     static let olderPage = 50
+    /// The Mac takes at most this many images in one message, and says so in these words.
+    static let photosPerMessage = 8
+    static let tooManyPhotos = "Up to 8 images per message."
 
     @ObservationIgnored private let connection: MacConnection
     @ObservationIgnored private let cache: OfflineCache?
@@ -154,6 +157,7 @@ public final class ChatModel {
 
     /// Sends a message with optional photos. Returns the reason it was not sent, nil when the Mac took it.
     public func send(_ text: String, photos: [Data]) async -> String? {
+        guard photos.count <= Self.photosPerMessage else { return Self.tooManyPhotos }
         let images: [ImageUpload]
         do {
             images = try photos.map { ImageUpload(data: try PhotoPreparer.jpeg(from: $0), typeHint: "image/jpeg") }

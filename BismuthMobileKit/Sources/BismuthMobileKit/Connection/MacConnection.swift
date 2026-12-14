@@ -250,12 +250,15 @@ public final class MacConnection {
         state = credentials.load() == nil ? .notPaired : .unreachable(lastSeen: lastSeen)
     }
 
-    /// Forgets the paired Mac: drops the connection, deletes the credentials and anything cached from the Mac.
-    public func unpair(clearing cache: OfflineCache? = nil) throws {
-        disconnect()
-        cache?.clear()
+    /// Forgets the paired Mac: deletes the credentials, drops the connection and clears everything cached from the Mac.
+    /// The cache is cleared even when the credentials cannot be deleted (which is then thrown).
+    public func unpair(clearing cache: OfflineCache) throws {
+        defer {
+            disconnect()
+            cache.clear()
+            state = .notPaired
+        }
         try credentials.clear()
-        state = .notPaired
     }
 
     // MARK: Requests

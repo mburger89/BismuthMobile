@@ -148,6 +148,33 @@ struct ChatModelTests {
         connection.disconnect()
     }
 
+    @Test func tooManyPhotosRefusedBeforeSending() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        await connection.connect()
+        let model = ChatModel(connection: connection)
+        let reason = await model.send("hi", photos: Array(repeating: Data("x".utf8), count: 9))
+        #expect(reason == "Up to 8 images per message.")
+        #expect(!mac.received.contains { if case .sendImages = $0.request { true } else { false } })
+        connection.disconnect()
+    }
+
+    @Test func deleteRemovesCachedChat() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let (cache, dir) = tempCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        cache.save(chatID: chatID, blocks: [user("u1")])
+        mac.answer = { message in message.request == .chats ? .reply(.chats([])) : .reply(.ok) }
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        await connection.connect()
+        let list = ChatListModel(connection: connection, cache: cache)
+        await list.delete(chatID)
+        #expect(cache.blocks(for: chatID) == nil)
+        connection.disconnect()
+    }
+
     @Test func sendAcceptedReturnsNil() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }

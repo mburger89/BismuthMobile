@@ -41,6 +41,7 @@ public final class ChatListModel {
 
     public func delete(_ id: UUID) async {
         await perform(.delete(chatID: id))
+        if lastError == nil { cache?.remove(chatID: id) }
     }
 
     public func stop(_ id: UUID) async {
@@ -48,6 +49,7 @@ public final class ChatListModel {
     }
 
     private func perform(_ request: RemoteRequest) async {
+        lastError = nil
         do {
             if case .refused(let text) = try await connection.request(request) { lastError = text; return }
         } catch {

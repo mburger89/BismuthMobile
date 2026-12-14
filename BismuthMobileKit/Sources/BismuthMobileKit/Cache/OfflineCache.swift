@@ -1,9 +1,10 @@
 import BismuthWire
 import Foundation
 
-/// What the phone keeps of the Mac for reading offline: the chat list and the last blocks of the 20 newest chats.
+/// What the phone keeps of the Mac for reading offline: the whole chat list and the last blocks of the 20 most recently opened chats.
 /// Files are readable only while the phone is unlocked.
 public struct OfflineCache: Sendable {
+    /// How many chats keep their blocks.
     public static let maxChats = 20
     public static let maxBlocks = 100
 
@@ -16,7 +17,7 @@ public struct OfflineCache: Sendable {
     private func blocksFile(_ id: UUID) -> URL { directory.appendingPathComponent("blocks-\(id.uuidString).json") }
 
     public func save(chats: [RemoteChat]) {
-        write(Array(chats.prefix(Self.maxChats)), to: chatsFile)
+        write(chats, to: chatsFile)
     }
 
     public func save(chatID: UUID, blocks: [RemoteBlock]) {
@@ -25,6 +26,13 @@ public struct OfflineCache: Sendable {
         index.insert(chatID, at: 0)
         for dropped in index.dropFirst(Self.maxChats) { try? FileManager.default.removeItem(at: blocksFile(dropped)) }
         write(Array(index.prefix(Self.maxChats)), to: indexFile)
+    }
+
+    /// Forgets one chat's blocks and its place in the list.
+    public func remove(chatID: UUID) {
+        try? FileManager.default.removeItem(at: blocksFile(chatID))
+        write(chats().filter { $0.id != chatID }, to: chatsFile)
+        write((read([UUID].self, from: indexFile) ?? []).filter { $0 != chatID }, to: indexFile)
     }
 
     public func chats() -> [RemoteChat] { read([RemoteChat].self, from: chatsFile) ?? [] }
