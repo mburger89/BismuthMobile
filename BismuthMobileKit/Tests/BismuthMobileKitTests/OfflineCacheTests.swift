@@ -32,7 +32,7 @@ import Testing
         }
     }
 
-    @Test func cacheClearedOnUnpair() throws {
+    @Test func cacheClearedOnUnpair() async throws {
         let (cache, dir) = makeCache()
         defer { try? FileManager.default.removeItem(at: dir) }
         let id = UUID()
@@ -42,11 +42,23 @@ import Testing
                                      invite: PairingInvite(host: "h", addresses: [], port: 1, macName: "Mac", code: "c", minVersion: 2, maxVersion: 2))
         let store = MemoryCredentialStore(creds)
         let connection = MacConnection(credentials: store)
-        try connection.unpair(clearing: cache)
+        try await connection.unpair(clearing: cache)
         #expect(cache.chats().isEmpty)
         #expect(cache.blocks(for: id) == nil)
         #expect(store.load() == nil)
         #expect(connection.state == .notPaired)
+    }
+
+    @Test func cacheFolderIsExcludedFromBackup() throws {
+        let (cache, dir) = makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(!FileManager.default.fileExists(atPath: dir.path))
+        cache.save(chats: [chat(1)])
+        let flag = try dir.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        #expect(flag == true)
+        // Still set after more writes.
+        cache.save(chatID: UUID(), blocks: [block(1)])
+        #expect(try dir.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
     }
 
     @Test func missingCacheIsEmpty() {

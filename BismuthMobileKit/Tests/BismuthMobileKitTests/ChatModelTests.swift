@@ -106,6 +106,46 @@ struct ChatModelTests {
         connection.disconnect()
     }
 
+    @Test func chatOpenedBeforeTheFirstConnectionGoesLiveWhenItComesUp() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        serve(mac, SnapshotBox(snapshot([user("u1"), assistant("a1", "live")])))
+        let (cache, dir) = tempCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        cache.save(chatID: chatID, blocks: [user("u1")])
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        let model = ChatModel(connection: connection, cache: cache)
+        // A cold launch from a notification: the chat opens before any connection exists.
+        await model.open(chatID)
+        #expect(model.isReadOnly)
+        #expect(model.blocks == [user("u1")])
+        #expect(model.lastError != nil)
+        await connection.connect()
+        await model.reattachIfNeeded()
+        #expect(!model.isReadOnly)
+        #expect(model.blocks == [user("u1"), assistant("a1", "live")])
+        // A live chat is left alone.
+        let attaches = mac.received.filter { if case .attach = $0.request { true } else { false } }.count
+        await model.reattachIfNeeded()
+        #expect(mac.received.filter { if case .attach = $0.request { true } else { false } }.count == attaches)
+        connection.disconnect()
+    }
+
+    @Test func newChatAskedForWhileOfflineIsMadeWhenTheConnectionComesUp() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        serve(mac, SnapshotBox(snapshot([])))
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        let model = ChatModel(connection: connection)
+        await model.open(nil)
+        #expect(model.isReadOnly)
+        await connection.connect()
+        await model.reattachIfNeeded()
+        #expect(!model.isReadOnly)
+        #expect(mac.received.contains { $0.request == .newChat })
+        connection.disconnect()
+    }
+
     @Test func followsChatSwitchedFromTheMac() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }

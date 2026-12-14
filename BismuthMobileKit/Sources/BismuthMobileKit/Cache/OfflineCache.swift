@@ -43,8 +43,20 @@ public struct OfflineCache: Sendable {
 
     private func write<T: Encodable>(_ value: T, to url: URL) {
         guard let data = try? RemoteProtocol.makeEncoder().encode(value) else { return }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        prepareDirectory()
         try? data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    /// Creates the cache folder, kept out of iCloud and device backups: chats must not leave the phone that way.
+    private func prepareDirectory() {
+        let fm = FileManager.default
+        var folder = directory
+        let existed = fm.fileExists(atPath: folder.path)
+        if !existed { try? fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        guard !existed || (try? folder.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup != true else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
     }
 
     private func read<T: Decodable>(_ type: T.Type, from url: URL) -> T? {

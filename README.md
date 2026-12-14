@@ -13,18 +13,18 @@ protocol defined in the `BismuthWire` package of the Bismuth repository.
 
 `BismuthMobileKit` depends on `BismuthWire`, a package inside the Bismuth repository (`Packages/BismuthWire`), by path.
 
-**Now, while the Bismuth `feat/phone` branch is not merged:** the default path does not exist yet, so point
-`BISMUTH_WIRE_PATH` at the package in the Bismuth checkout that has it:
+**With Bismuth beside this checkout** (`~/Developer/Bismuth` and `~/Developer/BismuthMobile`) the default path
+`../../Bismuth/Packages/BismuthWire` resolves and no variable is needed. Where Bismuth lives elsewhere, or on a branch of it that
+is not checked out there, point `BISMUTH_WIRE_PATH` at the package in your Bismuth checkout:
 
-    cd BismuthMobileKit && BISMUTH_WIRE_PATH=~/Developer/worktrees/bismuth/phone/Packages/BismuthWire swift test
-    BISMUTH_WIRE_PATH=~/Developer/worktrees/bismuth/phone/Packages/BismuthWire xcodebuild -project Bismuth.xcodeproj \
+    cd BismuthMobileKit && BISMUTH_WIRE_PATH=<your Bismuth checkout>/Packages/BismuthWire swift test
+    BISMUTH_WIRE_PATH=<your Bismuth checkout>/Packages/BismuthWire xcodebuild -project Bismuth.xcodeproj \
         -scheme Bismuth -destination 'generic/platform=iOS Simulator' build
 
 To use Xcode, start it from a terminal with the same variable set:
 `BISMUTH_WIRE_PATH=... open Bismuth.xcodeproj`.
 
-**After the branch is merged into Bismuth:** keep the two repositories side by side (`~/Developer/Bismuth` and
-`~/Developer/BismuthMobile`). The default path `../../Bismuth/Packages/BismuthWire` then resolves and no variable is needed:
+With the default path, plain commands work:
 
     cd BismuthMobileKit && swift test
     xcodebuild -project Bismuth.xcodeproj -scheme Bismuth -destination 'generic/platform=iOS Simulator' build

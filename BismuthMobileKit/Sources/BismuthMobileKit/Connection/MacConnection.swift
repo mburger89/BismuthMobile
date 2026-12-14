@@ -252,9 +252,16 @@ public final class MacConnection {
         state = credentials.load() == nil ? .notPaired : .unreachable(lastSeen: lastSeen)
     }
 
-    /// Forgets the paired Mac: deletes the credentials, drops the connection and clears everything cached from the Mac.
-    /// The cache is cleared even when the credentials cannot be deleted (which is then thrown).
-    public func unpair(clearing cache: OfflineCache) throws {
+    /// How long unpairing waits for the Mac to confirm that it forgot this phone.
+    static let forgetTimeout: Duration = .seconds(3)
+
+    /// Forgets the paired Mac: asks it to forget this phone (best effort, when connected), deletes the credentials, drops the
+    /// connection and clears everything cached from the Mac. Everything local is cleared even when the Mac cannot be reached
+    /// or the credentials cannot be deleted (which is then thrown).
+    public func unpair(clearing cache: OfflineCache) async throws {
+        if let session = current, session.established {
+            _ = try? await exchange(session, .forgetThisPhone, timeout: Self.forgetTimeout)
+        }
         defer {
             disconnect()
             cache.clear()
@@ -267,17 +274,17 @@ public final class MacConnection {
 
     public func request(_ request: RemoteRequest) async throws -> RemoteReply {
         guard let session = current, session.established else { throw ConnectionError.notConnected }
-        return try await exchange(session, request)
+        return try await exchange(session, request, timeout: Self.requestTimeout)
     }
 
-    private func exchange(_ session: Session, _ request: RemoteRequest) async throws -> RemoteReply {
+    private func exchange(_ session: Session, _ request: RemoteRequest, timeout: Duration = MacConnection.requestTimeout) async throws -> RemoteReply {
         let id = nextID
         nextID += 1
         let line = try ClientMessage(id: id, request: request).encodedLine()
         let reply = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<RemoteReply, Error>) in
             session.pending[id] = continuation
             session.timeouts[id] = Task { [clock] in
-                try? await clock.sleep(for: Self.requestTimeout)
+                try? await clock.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
                 session.resolve(id, .failure(.timeout))
             }

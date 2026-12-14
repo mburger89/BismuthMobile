@@ -268,6 +268,51 @@ struct MacConnectionTests {
         connection.disconnect()
     }
 
+    @Test func unpairTellsTheMacThenClearsEverything() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let store = MemoryCredentialStore(credentials(mac))
+        let connection = MacConnection(credentials: store)
+        await connection.connect()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("unpair-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cache = OfflineCache(directory: dir)
+        cache.save(chats: [])
+        try await connection.unpair(clearing: cache)
+        #expect(mac.received.contains { $0.request == .forgetThisPhone })
+        #expect(store.load() == nil)
+        #expect(connection.state == .notPaired)
+        #expect(!FileManager.default.fileExists(atPath: dir.path))
+    }
+
+    @Test func unpairClearsLocallyWhenTheMacCannotBeReached() async throws {
+        let mac = try await FakeMac.start()
+        let store = MemoryCredentialStore(credentials(mac))
+        mac.stop()
+        // Never connected: nothing to tell the Mac.
+        let connection = MacConnection(credentials: store)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("unpair-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await connection.unpair(clearing: OfflineCache(directory: dir))
+        #expect(store.load() == nil)
+        #expect(connection.state == .notPaired)
+    }
+
+    @Test func unpairDoesNotWaitLongForAMacThatStaysSilent() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        mac.answer = { _ in .silent }
+        let store = MemoryCredentialStore(credentials(mac))
+        let connection = MacConnection(credentials: store)
+        await connection.connect()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("unpair-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let started = ContinuousClock.now
+        try await connection.unpair(clearing: OfflineCache(directory: dir))
+        #expect(ContinuousClock.now - started < .seconds(10))
+        #expect(store.load() == nil)
+    }
+
     @Test func unansweredRequestTimesOut() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }

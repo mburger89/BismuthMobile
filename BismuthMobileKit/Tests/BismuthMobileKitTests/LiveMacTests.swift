@@ -85,10 +85,13 @@ struct LiveMacTests {
         defer { finish() }
 
         // Pair from the link the Mac wrote.
-        _ = await waitFor(600) { exists("link.txt") }
+        let linkAppeared = await waitFor(600) { exists("link.txt") }
+        step("linkFromMac", linkAppeared, "link.txt did not appear within 600 s: is the Mac half running?")
+        guard linkAppeared else { return }
         let link = try String(contentsOf: dir.appendingPathComponent("link.txt"), encoding: .utf8)
         let credentials = MemoryCredentialStore()
         let connection = MacConnection(credentials: credentials)
+        defer { connection.disconnect() }
         let pairing = PairingModel(connection: connection, deviceName: "E2E phone", topic: "app.bismuth.phone")
         let pairStart = ContinuousClock.now
         let paired = await pairing.pair(link: link)

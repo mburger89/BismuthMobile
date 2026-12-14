@@ -33,6 +33,8 @@ public final class ChatModel {
     @ObservationIgnored private let connection: MacConnection
     @ObservationIgnored private let cache: OfflineCache?
     @ObservationIgnored private var listener: Task<Void, Never>?
+    /// A new chat was asked for and has not been made yet (the Mac was out of reach).
+    @ObservationIgnored private var wantsNewChat = false
 
     public init(connection: MacConnection, cache: OfflineCache? = nil) {
         self.connection = connection
@@ -49,12 +51,25 @@ public final class ChatModel {
         lastError = nil
         if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
+        wantsNewChat = id == nil
         do {
             let opened = try await connection.request(id.map { .open(chatID: $0) } ?? .newChat)
             if case .refused(let text) = opened { lastError = text; return }
             try await attach()
+            wantsNewChat = false
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    /// The connection came up. A chat that was opened while it was down (a cold launch from a notification, or the phone
+    /// started offline) still shows its cached copy, read-only: open and attach it now. A live chat is left alone.
+    public func reattachIfNeeded() async {
+        guard isReadOnly else { return }
+        if chatID != nil {
+            await reattach()
+        } else if wantsNewChat {
+            await open(nil)
         }
     }
 

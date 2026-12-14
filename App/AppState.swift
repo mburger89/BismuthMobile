@@ -44,7 +44,6 @@ final class AppState {
     /// Why registering for remote notifications failed, for Settings.
     var pushRegistrationError: String?
     /// Set by a notification tap: the chat to open once the app is up.
-    var pendingChat: UUID?
 
     @ObservationIgnored private(set) var pushToken: String?
     @ObservationIgnored private var started = false
@@ -98,15 +97,13 @@ final class AppState {
 
     /// Runs each time the connection comes up (also after pairing).
     func didConnect() async {
+        // A chat opened before this connection (cold launch, or while offline) shows its cached copy: bring it to life now.
+        await chat.reattachIfNeeded()
         await list.refresh()
         if !launch.previewMac { await requestNotificationPermission() }
         await registerPush()
         await sendForeground()
         await removeStaleApprovals()
-        if let id = pendingChat {
-            pendingChat = nil
-            path = [.chat(id)]
-        }
     }
 
     func setActive(_ active: Bool) async {
@@ -151,11 +148,12 @@ final class AppState {
     // MARK: Opening chats
 
     func openChat(_ id: UUID) {
-        if case .connected = connection.state { path = [.chat(id)] } else { pendingChat = id; path = [.chat(id)] }
+        // The chat goes live by itself once the connection is up (`didConnect`), so a cold launch needs no waiting here.
+        path = [.chat(id)]
     }
 
-    func unpair() throws {
-        try connection.unpair(clearing: cache)
+    func unpair() async throws {
+        try await connection.unpair(clearing: cache)
         list.chats = []
         chat.blocks = []
         path = []

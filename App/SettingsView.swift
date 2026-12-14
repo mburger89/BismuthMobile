@@ -31,7 +31,7 @@ struct SettingsView: View {
                 Section {
                     Button("Unpair", role: .destructive) { confirmUnpair = true }
                 } footer: {
-                    Text("Removes this iPhone from your Mac and clears the chats saved on it.")
+                    Text("Tells your Mac to forget this iPhone, then clears the chats saved on it. If your Mac can't be reached, remove the iPhone in Bismuth's Phone settings on your Mac.")
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }
@@ -40,7 +40,9 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Unpair from your Mac?", isPresented: $confirmUnpair, titleVisibility: .visible) {
                 Button("Unpair", role: .destructive) {
-                    do { try app.unpair() } catch { self.error = error.localizedDescription }
+                    Task {
+                        do { try await app.unpair() } catch { self.error = error.localizedDescription }
+                    }
                 }
             }
             .task { await loadNotificationStatus() }
