@@ -41,6 +41,12 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
             lock.withLock { openChat = id }
             reply = .ok
         case .attach: reply = .snapshot(Self.snapshot(lock.withLock { openChat }))
+        case .models:
+            reply = .models(RemoteModels(rows: [RemoteModelRow(id: "local", name: "Local Model", badge: "Loaded", isLoaded: true),
+                                               RemoteModelRow(id: "big", name: "Big Model", badge: "Slow", isLoaded: false),
+                                               RemoteModelRow(id: "huge", name: "Huge Model", disabledReason: "Needs more memory.", isLoaded: false)],
+                                       loadLine: "Local Model loaded"))
+        case .switchModel(_, let stopRunning): reply = stopRunning ? .ok : .wouldStop(count: 1)
         default: reply = .ok
         }
         var out = try ServerMessage.reply(id: message.id, reply).encodedLine()
@@ -50,7 +56,7 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
 
     // MARK: Canned content
 
-    static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    static var now: Date { Date() }
 
     static var chats: [RemoteChat] {
         [RemoteChat(id: runningID, title: "Refactor the importer", updatedAt: now, state: .generating, isCurrent: true),
@@ -83,7 +89,15 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
             blocks = [.user(id: "u1", text: "Split the importer into a parser and a writer.", images: []),
                       .assistant(id: "a1", text: "I'll start by reading the importer and finding where parsing and writing meet", modelName: "Local Model")]
         }
-        return RemoteSnapshot(chatID: id, title: title, modelName: "Local Model", card: TaskCard(), blocks: blocks.map { RemoteBlock(block: $0) },
+        let card = id == runningID
+            ? TaskCard(goal: CardLine(text: "Split the importer into a parser and a writer", by: .user),
+                       plan: [PlanItem(text: "Read the importer", status: .done), PlanItem(text: "Extract the parser", status: .doing),
+                              PlanItem(text: "Extract the writer", status: .todo)],
+                       now: CardLine(text: "Reading where parsing and writing meet", by: .model),
+                       next: CardLine(text: "Move the parsing into its own file", by: .model),
+                       decisions: [CardLine(text: "Keep the public API unchanged", by: .user)])
+            : TaskCard()
+        return RemoteSnapshot(chatID: id, title: title, modelName: "Local Model", card: card, blocks: blocks.map { RemoteBlock(block: $0) },
                               hasMoreBefore: false, flags: flags, permissionLevel: .askFirst, loadLine: nil)
     }
 }

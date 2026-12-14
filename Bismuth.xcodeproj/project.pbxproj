@@ -7,18 +7,42 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		12F6E9EE103D3582B660B9E3 /* ModelPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58006639967A49B64F7C7A1F /* ModelPickerView.swift */; };
+		1523DDEB1642A3B3BB4FF6C2 /* ChatListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */; };
 		1BE22D7789A997120B0D8427 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 56FD407738F4904429E477FD /* Assets.xcassets */; };
+		2951174B6A015EC89798E43B /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE02614C6B7D3158F2E6BA4 /* PairingView.swift */; };
+		376D7A49BD3D2C691B48CF95 /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F19B938A7E268A5CFD456E2 /* CameraPicker.swift */; };
+		4A6B8A5C3EBF813B72883575 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A860F952EF9C01F7A81FB47D /* RootView.swift */; };
+		61502DBE994048E0648DA4B9 /* MessageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */; };
+		689FBB90EBB9747595643E0E /* TaskCardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C383D5A5AF5A16F63F285B /* TaskCardSheet.swift */; };
+		9ACBB705A3E6D8885E29C4FD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */; };
 		A16B9CF9D7A604BA64E91755 /* BismuthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927527347D6D56D49F96DBCD /* BismuthApp.swift */; };
+		A7BEB6FE62AE2FC7A37B50C5 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A303A4D489D33FC53279D2B /* ComposerView.swift */; };
+		C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D903E9C2D5E78552FB83EAB /* ChatView.swift */; };
+		C241EF15C0C06A060DF543F9 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCD9E1B91302F548C0D5B25 /* AppState.swift */; };
+		C84814172EA1A080A8B3D8E7 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70165A34964F4F084660F53 /* AppDelegate.swift */; };
 		E0AB999E0673372A964FA799 /* BismuthMobileKit in Frameworks */ = {isa = PBXBuildFile; productRef = BDC7393C4E079D8B006C893E /* BismuthMobileKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatListView.swift; sourceTree = "<group>"; };
+		14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageViews.swift; sourceTree = "<group>"; };
 		376A812FDF72BDFBFBA57883 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4CE45A5CCFE20400F2946448 /* Bismuth.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bismuth.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		50C383D5A5AF5A16F63F285B /* TaskCardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardSheet.swift; sourceTree = "<group>"; };
 		56FD407738F4904429E477FD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		58006639967A49B64F7C7A1F /* ModelPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelPickerView.swift; sourceTree = "<group>"; };
+		6D903E9C2D5E78552FB83EAB /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		6FE02614C6B7D3158F2E6BA4 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
+		7A303A4D489D33FC53279D2B /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
+		7F19B938A7E268A5CFD456E2 /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		927527347D6D56D49F96DBCD /* BismuthApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BismuthApp.swift; sourceTree = "<group>"; };
 		9AA23C8C31CDD43B06FE7484 /* BismuthMobileKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BismuthMobileKit; path = BismuthMobileKit; sourceTree = SOURCE_ROOT; };
+		A860F952EF9C01F7A81FB47D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		ACAB853CEAADC960403E4782 /* Bismuth.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bismuth.entitlements; sourceTree = "<group>"; };
+		AFCD9E1B91302F548C0D5B25 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		E70165A34964F4F084660F53 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,10 +68,22 @@
 		87623ECEF38640C913C45A6D /* App */ = {
 			isa = PBXGroup;
 			children = (
+				E70165A34964F4F084660F53 /* AppDelegate.swift */,
+				AFCD9E1B91302F548C0D5B25 /* AppState.swift */,
 				56FD407738F4904429E477FD /* Assets.xcassets */,
 				ACAB853CEAADC960403E4782 /* Bismuth.entitlements */,
 				927527347D6D56D49F96DBCD /* BismuthApp.swift */,
+				7F19B938A7E268A5CFD456E2 /* CameraPicker.swift */,
+				06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */,
+				6D903E9C2D5E78552FB83EAB /* ChatView.swift */,
+				7A303A4D489D33FC53279D2B /* ComposerView.swift */,
 				376A812FDF72BDFBFBA57883 /* Info.plist */,
+				28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */,
+				58006639967A49B64F7C7A1F /* ModelPickerView.swift */,
+				6FE02614C6B7D3158F2E6BA4 /* PairingView.swift */,
+				A860F952EF9C01F7A81FB47D /* RootView.swift */,
+				14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */,
+				50C383D5A5AF5A16F63F285B /* TaskCardSheet.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -144,7 +180,19 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C84814172EA1A080A8B3D8E7 /* AppDelegate.swift in Sources */,
+				C241EF15C0C06A060DF543F9 /* AppState.swift in Sources */,
 				A16B9CF9D7A604BA64E91755 /* BismuthApp.swift in Sources */,
+				376D7A49BD3D2C691B48CF95 /* CameraPicker.swift in Sources */,
+				1523DDEB1642A3B3BB4FF6C2 /* ChatListView.swift in Sources */,
+				C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */,
+				A7BEB6FE62AE2FC7A37B50C5 /* ComposerView.swift in Sources */,
+				61502DBE994048E0648DA4B9 /* MessageViews.swift in Sources */,
+				12F6E9EE103D3582B660B9E3 /* ModelPickerView.swift in Sources */,
+				2951174B6A015EC89798E43B /* PairingView.swift in Sources */,
+				4A6B8A5C3EBF813B72883575 /* RootView.swift in Sources */,
+				9ACBB705A3E6D8885E29C4FD /* SettingsView.swift in Sources */,
+				689FBB90EBB9747595643E0E /* TaskCardSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

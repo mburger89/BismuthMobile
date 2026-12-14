@@ -1,0 +1,157 @@
+import BismuthMobileKit
+import SwiftUI
+
+/// One block of the transcript.
+struct BlockView: View {
+    let block: RemoteBlock
+    let canAct: Bool
+
+    var body: some View {
+        switch block.block {
+        case .user(_, let text, let images):
+            VStack(alignment: .trailing, spacing: 6) {
+                ForEach(images) { image in
+                    Label(image.name, systemImage: "photo").font(.caption).foregroundStyle(.secondary)
+                }
+                if !text.isEmpty {
+                    Text(text)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.accentColor.opacity(0.18), in: .rect(cornerRadius: 18))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        case .assistant(_, let text, _):
+            MarkdownView(text: text)
+        case .thinking(_, let text):
+            DisclosureGroup {
+                Text(text).font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Label("Thinking", systemImage: "brain").font(.subheadline).foregroundStyle(.secondary)
+            }
+        case .notice(_, let kind, let text):
+            Text(text).font(.footnote).foregroundStyle(kind == .error ? .red : .secondary)
+        case .tool(let id, let record):
+            ToolCardView(blockID: id, record: record, resultClipped: block.resultClipped, canAct: canAct)
+        case .compaction(_, let record):
+            Label("Earlier steps summarised (\(record.coveredSteps))", systemImage: "arrow.triangle.merge")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Prose as Markdown, fenced code as monospaced cards.
+struct MarkdownView: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(MarkdownSegment.parse(text).enumerated()), id: \.offset) { _, segment in
+                switch segment {
+                case .prose(let prose): Text(Self.attributed(prose)).frame(maxWidth: .infinity, alignment: .leading)
+                case .code(let language, let code): CodeCard(language: language, code: code)
+                }
+            }
+        }
+        .textSelection(.enabled)
+    }
+
+    static func attributed(_ prose: String) -> AttributedString {
+        (try? AttributedString(markdown: prose, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(prose)
+    }
+}
+
+struct CodeCard: View {
+    let language: String?
+    let code: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let language {
+                Text(language).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(code).font(.system(.callout, design: .monospaced)).fixedSize(horizontal: true, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+        .accessibilityLabel("Code")
+        .accessibilityValue(code)
+    }
+}
+
+/// A tool call: what it is, how it went, and Allow once / Always allow / Deny while it waits for an answer.
+struct ToolCardView: View {
+    @Environment(AppState.self) private var app
+    let blockID: String
+    let record: ToolBlockRecord
+    let resultClipped: Bool
+    let canAct: Bool
+
+    private var title: String { record.mcpStepTitle ?? record.call.name.replacingOccurrences(of: "_", with: " ") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    statusLabel
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold))
+                    statusLabel
+                }
+            }
+            let lines = record.argumentLines
+            if !lines.isEmpty {
+                Text(lines.joined(separator: "\n")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                    .lineLimit(6)
+            }
+            if record.status == .awaitingApproval {
+                if let reason = record.askReason { Text(reason).font(.callout) }
+                approvalButtons
+            }
+            if let result = record.result, !result.isEmpty {
+                DisclosureGroup("Result") {
+                    Text(result + (resultClipped ? "\n…" : "")).font(.system(.caption, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.footnote)
+            }
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).stroke(record.status == .awaitingApproval ? Color.orange : .clear, lineWidth: 1.5) }
+    }
+
+    private var approvalButtons: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { buttons }
+            VStack(alignment: .leading) { buttons }
+        }
+        .buttonStyle(.bordered)
+        .disabled(!canAct)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Allow once") { Task { await app.chat.approve(blockID, always: false) } }.tint(.green)
+        Button("Always allow") { Task { await app.chat.approve(blockID, always: true) } }
+        Button("Deny", role: .destructive) { Task { await app.chat.deny(blockID) } }
+    }
+
+    @ViewBuilder private var statusLabel: some View {
+        switch record.status {
+        case .awaitingApproval: Badge(text: "Needs OK", color: .orange)
+        case .waitingForBrowser, .running: Badge(text: "Running", color: .blue, spinning: true)
+        case .done: Label("Done", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+        case .denied: Label("Denied", systemImage: "xmark.circle.fill").font(.caption).foregroundStyle(.secondary)
+        case .failed: Label("Failed", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.red)
+        case .blocked: Label("Blocked", systemImage: "nosign").font(.caption).foregroundStyle(.red)
+        case .stopped: Label("Stopped", systemImage: "stop.circle.fill").font(.caption).foregroundStyle(.secondary)
+        case .notRun: Label("Not run", systemImage: "minus.circle").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
