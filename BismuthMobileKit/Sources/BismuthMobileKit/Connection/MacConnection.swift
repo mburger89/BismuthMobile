@@ -57,6 +57,13 @@ public final class MacConnection {
     @ObservationIgnored private var nextID = 1
     @ObservationIgnored private var lastSeen: Date?
     @ObservationIgnored private var hasBeenConnected = false
+    /// How long a connection must stay up before the reconnect backoff starts over.
+    @ObservationIgnored private let stableAfter: Duration
+    /// Where the next wait sits in `backoff`; survives quick drops and starts over once a connection has stayed up.
+    @ObservationIgnored private var backoffIndex = 0
+    /// Set when a connection dropped before it was stable: the next attempt waits its backoff first.
+    @ObservationIgnored private var waitBeforeConnecting = false
+    @ObservationIgnored private var establishedAt: ContinuousClock.Instant?
 
     /// One TCP connection and the requests waiting on it.
     @MainActor private final class Session {
@@ -65,8 +72,24 @@ public final class MacConnection {
         var established = false
         var pending: [Int: CheckedContinuation<RemoteReply, Error>] = [:]
         var timeouts: [Int: Task<Void, Never>] = [:]
+        /// Every send goes through this one queue, so lines leave in the order they were asked for.
+        private let outbox: AsyncStream<(id: Int, line: Data)>.Continuation
+        private var sender: Task<Void, Never>?
 
-        init(transport: any LineTransport) { self.transport = transport }
+        init(transport: any LineTransport) {
+            self.transport = transport
+            let (stream, continuation) = AsyncStream<(id: Int, line: Data)>.makeStream(bufferingPolicy: .unbounded)
+            outbox = continuation
+            sender = Task { [weak self] in
+                for await item in stream {
+                    do { try await transport.send(item.line) } catch { self?.resolve(item.id, .failure(.connectionLost)) }
+                }
+            }
+        }
+
+        func enqueue(_ id: Int, _ line: Data) { outbox.yield((id, line)) }
+
+        func stopSending() { outbox.finish() }
 
         func resolve(_ id: Int, _ result: Result<RemoteReply, ConnectionError>) {
             timeouts.removeValue(forKey: id)?.cancel()
@@ -80,8 +103,10 @@ public final class MacConnection {
 
     public init(credentials: any CredentialStore,
                 transport: @escaping () -> any LineTransport = { NWLineTransport() },
-                clock: any Clock<Duration> = ContinuousClock()) {
+                clock: any Clock<Duration> = ContinuousClock(),
+                stableAfter: Duration = .seconds(10)) {
         self.credentials = credentials
+        self.stableAfter = stableAfter
         self.makeTransport = transport
         self.clock = clock
         (events, eventSink) = AsyncStream<RemoteEvent>.makeStream(bufferingPolicy: .unbounded)
@@ -163,8 +188,13 @@ public final class MacConnection {
 
     private func runConnect() async {
         guard let creds = credentials.load() else { state = .notPaired; return }
-        var attempt = 0
         while !Task.isCancelled {
+            if waitBeforeConnecting {
+                waitBeforeConnecting = false
+                state = .unreachable(lastSeen: lastSeen)
+                await waitBackoff()
+                if Task.isCancelled { return }
+            }
             if case .unreachable = state {} else { state = .connecting }
             do {
                 let session = try await openSession(to: creds.invite)
@@ -198,20 +228,34 @@ public final class MacConnection {
             } catch {}
             if Task.isCancelled { return }
             state = .unreachable(lastSeen: lastSeen)
-            let delay = Self.backoff[min(attempt, Self.backoff.count - 1)]
-            attempt += 1
-            try? await clock.sleep(for: delay)
+            await waitBackoff()
         }
+    }
+
+    private func waitBackoff() async {
+        let delay = Self.backoff[min(backoffIndex, Self.backoff.count - 1)]
+        backoffIndex += 1
+        try? await clock.sleep(for: delay)
     }
 
     public func disconnect() {
         connectTask?.cancel()
         connectTask = nil
+        backoffIndex = 0
+        waitBeforeConnecting = false
         let sessions = [current, opening].compactMap { $0 }
         current = nil
         opening = nil
         for session in sessions { close(session) }
         state = credentials.load() == nil ? .notPaired : .unreachable(lastSeen: lastSeen)
+    }
+
+    /// Forgets the paired Mac: drops the connection, deletes the credentials and anything cached from the Mac.
+    public func unpair(clearing cache: OfflineCache? = nil) throws {
+        disconnect()
+        cache?.clear()
+        try credentials.clear()
+        state = .notPaired
     }
 
     // MARK: Requests
@@ -232,9 +276,7 @@ public final class MacConnection {
                 guard !Task.isCancelled else { return }
                 session.resolve(id, .failure(.timeout))
             }
-            Task {
-                do { try await session.transport.send(line) } catch { session.resolve(id, .failure(.connectionLost)) }
-            }
+            session.enqueue(id, line)
         }
         if reply == .unknown { throw ConnectionError.unrecognisedReply }
         return reply
@@ -272,11 +314,13 @@ public final class MacConnection {
         current = session
         state = .connected(macName: macName)
         lastSeen = Date()
+        establishedAt = ContinuousClock.now
         if hasBeenConnected { eventSink.yield(.fellBehind) }
         hasBeenConnected = true
     }
 
     private func close(_ session: Session) {
+        session.stopSending()
         session.transport.close()
         session.failAll(.connectionLost)
     }
@@ -292,9 +336,15 @@ public final class MacConnection {
     /// The transport's stream finished: the connection dropped, or we closed it.
     private func ended(_ session: Session) {
         session.failAll(.connectionLost)
+        session.stopSending()
         session.transport.close()
         guard session === current else { return }
         current = nil
+        if let establishedAt, ContinuousClock.now - establishedAt >= stableAfter {
+            backoffIndex = 0
+        } else {
+            waitBeforeConnecting = true
+        }
         lastSeen = Date()
         state = .unreachable(lastSeen: lastSeen)
         Task { await connect() }

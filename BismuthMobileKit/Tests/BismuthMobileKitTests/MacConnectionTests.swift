@@ -22,6 +22,26 @@ final class RecordingClock: Clock, @unchecked Sendable {
     }
 }
 
+/// Request timeouts wait until `fireTimeouts()`; every other sleep (backoff) returns after a real millisecond and is recorded.
+final class GatedClock: Clock, @unchecked Sendable {
+    typealias Instant = RecordingClock.Instant
+    private let lock = NSLock()
+    private var _sleeps: [Duration] = []
+    private var fire = false
+    var sleeps: [Duration] { lock.withLock { _sleeps } }
+    var now: Instant { Instant(offset: .zero) }
+    var minimumResolution: Duration { .nanoseconds(1) }
+    func fireTimeouts() { lock.withLock { fire = true } }
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+        if deadline.offset == .seconds(20) {
+            while !lock.withLock({ fire }) { try await Task.sleep(for: .milliseconds(5)) }
+            return
+        }
+        lock.withLock { _sleeps.append(deadline.offset) }
+        try await Task.sleep(for: .milliseconds(1))
+    }
+}
+
 /// Never reaches a Mac.
 struct DeadTransport: LineTransport {
     struct Dead: Error {}
@@ -245,6 +265,69 @@ struct MacConnectionTests {
         #expect(await events.next() == .fellBehind)
         #expect(mac.helloCount == 2)
         #expect(connection.state == .connected(macName: "Test Mac"))
+        connection.disconnect()
+    }
+
+    @Test func unansweredRequestTimesOut() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let clock = GatedClock()
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)), clock: clock)
+        await connection.connect()
+        mac.answer = { _ in .silent }
+        let waiting = Task { try await connection.request(.chats) }
+        await eventually("the request to arrive") { mac.received.contains { $0.request == .chats } }
+        clock.fireTimeouts()
+        await #expect(throws: ConnectionError.timeout) { try await waiting.value }
+        connection.disconnect()
+    }
+
+    @Test func quickDropsKeepTheBackoff() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let clock = GatedClock()
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)), clock: clock)
+        await connection.connect()
+        mac.dropAll()
+        await eventually("second hello") { mac.helloCount == 2 }
+        await eventually("connected again") { connection.state == .connected(macName: "Test Mac") }
+        mac.dropAll()
+        await eventually("third hello") { mac.helloCount == 3 }
+        #expect(clock.sleeps == [.seconds(1), .seconds(2)])
+        connection.disconnect()
+    }
+
+    @Test func staleConnectionResetsTheBackoff() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let clock = GatedClock()
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)), clock: clock,
+                                       stableAfter: .milliseconds(100))
+        await connection.connect()
+        mac.dropAll()  // quick: waits 1 s
+        await eventually("second hello") { mac.helloCount == 2 }
+        await eventually("connected again") { connection.state == .connected(macName: "Test Mac") }
+        try await Task.sleep(for: .milliseconds(200))
+        mac.dropAll()  // stayed up: no wait, backoff starts over
+        await eventually("third hello") { mac.helloCount == 3 }
+        await eventually("connected a third time") { connection.state == .connected(macName: "Test Mac") }
+        mac.dropAll()  // quick again: waits 1 s, not 2
+        await eventually("fourth hello") { mac.helloCount == 4 }
+        #expect(clock.sleeps == [.seconds(1), .seconds(1)])
+        connection.disconnect()
+    }
+
+    @Test func requestsLeaveInOrder() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        await connection.connect()
+        let tasks = (0..<50).map { n in Task { try await connection.request(.edit(blockID: "\(n)", text: "")) } }
+        for task in tasks { _ = try await task.value }
+        let order = mac.received.compactMap { message -> Int? in
+            if case .edit(let id, _) = message.request { Int(id) } else { nil }
+        }
+        #expect(order == Array(0..<50))
         connection.disconnect()
     }
 }

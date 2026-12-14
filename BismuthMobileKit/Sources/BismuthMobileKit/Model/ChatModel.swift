@@ -1,0 +1,210 @@
+import BismuthWire
+import Foundation
+import Observation
+
+/// One chat as the phone shows it: the transcript built from the Mac's snapshot and live events, or the cached copy,
+/// read-only, while the Mac is out of reach.
+@MainActor @Observable
+public final class ChatModel {
+    public var blocks: [RemoteBlock] = []
+    public var flags = RemoteFlags()
+    public var card = TaskCard()
+    /// True while showing the cached copy: nothing can be sent.
+    public var isReadOnly = true
+    public private(set) var chatID: UUID?
+    public private(set) var title = ""
+    public private(set) var hasMoreBefore = false
+    public private(set) var modelName: String?
+    public private(set) var permissionLevel: PermissionLevel?
+    public private(set) var loadLine: String?
+    /// The last refusal or failure from a command, for the screen to show.
+    public private(set) var lastError: String?
+    /// Called when the Mac says the chat list changed, so the list can refresh.
+    @ObservationIgnored public var onChatListChanged: (@MainActor () -> Void)?
+
+    static let snapshotBlocks = 100
+    static let olderPage = 50
+
+    @ObservationIgnored private let connection: MacConnection
+    @ObservationIgnored private let cache: OfflineCache?
+    @ObservationIgnored private var listener: Task<Void, Never>?
+
+    public init(connection: MacConnection, cache: OfflineCache? = nil) {
+        self.connection = connection
+        self.cache = cache
+    }
+
+    // MARK: Opening
+
+    /// Opens a chat, or a new one for nil. Falls back to the cached copy when the Mac cannot be reached.
+    public func open(_ id: UUID?) async {
+        startListening()
+        if connection.state == .notPaired { cache?.clear() }
+        chatID = id
+        lastError = nil
+        if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
+        isReadOnly = true
+        do {
+            let opened = try await connection.request(id.map { .open(chatID: $0) } ?? .newChat)
+            if case .refused(let text) = opened { lastError = text; return }
+            try await attach()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func showCache(_ id: UUID) {
+        let cached = cache?.blocks(for: id)
+        blocks = cached ?? []
+        title = cache?.chats().first { $0.id == id }?.title ?? title
+    }
+
+    private func attach() async throws {
+        guard case .snapshot(let snapshot) = try await connection.request(.attach(lastBlocks: Self.snapshotBlocks)) else { return }
+        apply(snapshot)
+    }
+
+    private func apply(_ snapshot: RemoteSnapshot) {
+        chatID = snapshot.chatID
+        title = snapshot.title
+        modelName = snapshot.modelName
+        card = snapshot.card
+        blocks = snapshot.blocks
+        hasMoreBefore = snapshot.hasMoreBefore
+        flags = snapshot.flags
+        permissionLevel = snapshot.permissionLevel
+        loadLine = snapshot.loadLine
+        isReadOnly = false
+        cache?.save(chatID: snapshot.chatID, blocks: blocks)
+    }
+
+    /// After a reconnect the Mac knows nothing of this connection's chat: open it again and replace the transcript.
+    private func reattach() async {
+        guard let chatID else { return }
+        do {
+            if case .refused(let text) = try await connection.request(.open(chatID: chatID)) { lastError = text; return }
+            try await attach()
+        } catch {
+            isReadOnly = true
+        }
+    }
+
+    // MARK: Events
+
+    private func startListening() {
+        guard listener == nil else { return }
+        let events = connection.events
+        listener = Task { [weak self] in
+            for await event in events {
+                guard let self else { return }
+                await self.apply(event)
+            }
+        }
+    }
+
+    func apply(_ event: RemoteEvent) async {
+        switch event {
+        case .blockAppended(let block): upsert(block)
+        case .textAppended(let id, let text): append(text, to: id)
+        case .blockChanged(let block): upsert(block)
+        case .blocksTruncated(let after):
+            if let after {
+                if let index = blocks.firstIndex(where: { $0.block.blockID == after }) { blocks.removeSubrange((index + 1)...) }
+            } else {
+                blocks = []
+            }
+        case .blockRemoved(let id): blocks.removeAll { $0.block.blockID == id }
+        case .cardChanged(let new): card = new
+        case .flagsChanged(let new):
+            let finished = flags.generating && !new.generating
+            flags = new
+            if finished { saveToCache() }
+        case .loadChanged(let line): loadLine = line
+        case .chatListChanged, .chatSwitched: onChatListChanged?()
+        case .fellBehind:
+            if chatID != nil { isReadOnly = true }
+            await reattach()
+        case .approvalNeeded, .unknown: break
+        }
+    }
+
+    private func upsert(_ block: RemoteBlock) {
+        if let index = blocks.firstIndex(where: { $0.block.blockID == block.block.blockID }) {
+            blocks[index] = block
+        } else {
+            blocks.append(block)
+        }
+    }
+
+    private func append(_ piece: String, to id: String) {
+        guard let index = blocks.lastIndex(where: { $0.block.blockID == id }) else { return }
+        switch blocks[index].block {
+        case .assistant(let id, let text, let model): blocks[index].block = .assistant(id: id, text: text + piece, modelName: model)
+        case .thinking(let id, let text): blocks[index].block = .thinking(id: id, text: text + piece)
+        case .user, .notice, .tool, .compaction: break
+        }
+    }
+
+    private func saveToCache() {
+        guard let chatID, !isReadOnly else { return }
+        cache?.save(chatID: chatID, blocks: blocks)
+    }
+
+    // MARK: Commands
+
+    /// Sends a message with optional photos. Returns the reason it was not sent, nil when the Mac took it.
+    public func send(_ text: String, photos: [Data]) async -> String? {
+        let images: [ImageUpload]
+        do {
+            images = try photos.map { ImageUpload(data: try PhotoPreparer.jpeg(from: $0), typeHint: "image/jpeg") }
+        } catch {
+            return "Couldn't read that photo."
+        }
+        do {
+            if case .refused(let reason) = try await connection.request(.sendImages(text: text, images: images)) { return reason }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    public func stop() async { await command(.stop) }
+    public func rerun() async { await command(.rerun) }
+    public func edit(_ blockID: String, _ text: String) async { await command(.edit(blockID: blockID, text: text)) }
+    public func approve(_ blockID: String, always: Bool) async { await command(.approve(blockID: blockID, always: always)) }
+    public func deny(_ blockID: String) async { await command(.deny(blockID: blockID)) }
+    public func editCard(_ edit: CardEdit) async { await command(.editCard(edit)) }
+
+    public func setThinking(_ on: Bool) async {
+        if await command(.thinking(on)) { flags.thinking = on }
+    }
+
+    /// Loads the page of blocks before the first one shown.
+    public func olderBlocks() async {
+        guard hasMoreBefore, let first = blocks.first?.block.blockID else { return }
+        do {
+            switch try await connection.request(.olderBlocks(before: first, count: Self.olderPage)) {
+            case .blocks(let older, let more):
+                blocks = older + blocks
+                hasMoreBefore = more
+            case .refused(let text): lastError = text
+            default: break
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Sends a command and records a refusal. True when the Mac accepted it.
+    @discardableResult
+    private func command(_ request: RemoteRequest) async -> Bool {
+        do {
+            if case .refused(let text) = try await connection.request(request) { lastError = text; return false }
+            lastError = nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+}
