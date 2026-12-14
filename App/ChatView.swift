@@ -4,6 +4,7 @@ import SwiftUI
 struct ChatView: View {
     @Environment(AppState.self) private var app
     let chatID: UUID?
+    @State private var editing: EditTarget?
 
     private var chat: ChatModel { app.chat }
 
@@ -26,7 +27,7 @@ struct ChatView: View {
                             .frame(maxWidth: .infinity)
                     }
                     ForEach(chat.blocks, id: \.block.blockID) { block in
-                        BlockView(block: block, canAct: !chat.isReadOnly)
+                        BlockView(block: block, canAct: !chat.isReadOnly && !chat.flags.generating) { id, text in editing = EditTarget(id: id, text: text) }
                     }
                     if let error = chat.lastError, !isUnreachable {
                         Text(error).font(.callout).foregroundStyle(.red)
@@ -40,7 +41,7 @@ struct ChatView: View {
             .onChange(of: chat.blocks.count) { withAnimation { proxy.scrollTo("bottom") } }
             .onChange(of: chat.blocks.last?.block.textLength) { proxy.scrollTo("bottom") }
         }
-        .safeAreaInset(edge: .bottom) { ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable) }
+        .safeAreaInset(edge: .bottom) { ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands) }
         .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -59,9 +60,17 @@ struct ChatView: View {
                 }
             }
         }
-        .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(card: chat.card) }
+        .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(chat: chat, canEdit: !chat.isReadOnly && !isUnreachable) }
         .sheet(isPresented: $app.showModels) { ModelPickerView() }
-        .task(id: chatID) { await chat.open(chatID) }
+        .sheet(item: $editing) { target in EditMessageSheet(chat: chat, target: target) }
+        .task(id: chatID) {
+            await chat.open(chatID)
+            #if DEBUG
+            if app.launch.screen == "edit", case .user(let id, let text, _)? = chat.blocks.first?.block {
+                editing = EditTarget(id: id, text: text)
+            }
+            #endif
+        }
     }
 }
 
@@ -78,6 +87,38 @@ extension StoredBlock {
         switch self {
         case .assistant(_, let text, _), .thinking(_, let text): text.count
         default: nil
+        }
+    }
+}
+
+struct EditTarget: Identifiable {
+    let id: String
+    var text: String
+}
+
+/// Rewrites one of the user's messages; the Mac re-runs the chat from there.
+struct EditMessageSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let chat: ChatModel
+    @State var target: EditTarget
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $target.text)
+                .padding(.horizontal)
+                .navigationTitle("Edit message")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Send") {
+                            let id = target.id, text = target.text
+                            Task { await chat.edit(id, text) }
+                            dismiss()
+                        }
+                        .disabled(target.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
         }
     }
 }

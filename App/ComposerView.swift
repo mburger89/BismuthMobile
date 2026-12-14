@@ -6,15 +6,17 @@ import SwiftUI
 struct ComposerView: View {
     let chat: ChatModel
     let disabled: Bool
+    let commands: [RemoteCommandInfo]
 
     @Environment(\.dynamicTypeSize) private var sizeClass
-    @State private var text = ""
+    @State private var text = AppState.shared.launch.screen == "slash" ? "/" : ""
     @State private var photos: [Data] = []
     @State private var picked: [PhotosPickerItem] = []
     @State private var showCamera = false
     @State private var sendError: String?
     @State private var sending = false
 
+    private var suggestions: [RemoteCommandInfo] { SlashCommands.matches(text, in: commands) }
     private var running: Bool { chat.flags.generating }
     private var canSend: Bool {
         !disabled && !running && !sending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty)
@@ -45,34 +47,55 @@ struct ComposerView: View {
                     }
                 }
             }
+            if !suggestions.isEmpty {
+                ScrollView {
+                  VStack(alignment: .leading, spacing: 0) {
+                    ForEach(suggestions, id: \.name) { command in
+                        Button { text = SlashCommands.completion(for: command) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("/" + (command.name.hasPrefix("/") ? String(command.name.dropFirst()) : command.name))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                Text(command.help).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.vertical, 4)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                    }
+                  }
+                }
+                .frame(maxHeight: 200)
+                .padding(.horizontal, 12)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+            }
             if let sendError { Text(sendError).font(.footnote).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading) }
             let layout = sizeClass.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                                        : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
             layout {
                 HStack(spacing: 10) {
                 PhotosPicker(selection: $picked, maxSelectionCount: 8, matching: .images) {
-                    Image(systemName: "photo").font(.title3).frame(width: 36, height: 36)
+                    Image(systemName: "photo").font(.title3).frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("Add photos")
                 .disabled(disabled)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: { Image(systemName: "camera").font(.title3).frame(width: 36, height: 36) }
+                    Button { showCamera = true } label: { Image(systemName: "camera").font(.title3).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("Take a photo")
                         .disabled(disabled)
                 }
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 TextField("Message", text: $text, axis: .vertical)
                     .lineLimit(1...5)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
                     .disabled(disabled)
                 Button { Task { await send() } } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
+                    Image(systemName: "arrow.up.circle.fill").font(.largeTitle).frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("Send")
                 .disabled(!canSend)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .padding(.horizontal).padding(.vertical, 8)

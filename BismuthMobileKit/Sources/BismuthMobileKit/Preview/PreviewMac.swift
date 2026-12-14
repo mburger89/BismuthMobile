@@ -35,7 +35,11 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
         let reply: RemoteReply
         switch message.request {
         case .helloPhone, .pair:
-            reply = .helloPhone(version: RemoteProtocol.version, appVersion: "preview", macName: "Studio Mac", commands: [])
+            reply = .helloPhone(version: RemoteProtocol.version, appVersion: "preview", macName: "Studio Mac", commands: [
+                RemoteCommandInfo(name: "task", help: "Show the task card", takesArgument: false),
+                RemoteCommandInfo(name: "model", help: "Switch the model", takesArgument: true),
+                RemoteCommandInfo(name: "stop", help: "Stop the running reply", takesArgument: false),
+                RemoteCommandInfo(name: "thinking", help: "Turn thinking on or off", takesArgument: true)])
         case .chats: reply = .chats(Self.chats)
         case .open(let id):
             lock.withLock { openChat = id }

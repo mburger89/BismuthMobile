@@ -39,6 +39,8 @@ extension ConnectionError: LocalizedError {
 @Observable @MainActor
 public final class MacConnection {
     public private(set) var state: ConnectionState
+    /// The Mac's slash commands from its greeting; empty until the first connect after pairing.
+    public private(set) var commands: [RemoteCommandInfo] = []
 
     /// Events the Mac pushes. Unknown events are dropped. After a reconnect `.fellBehind` is yielded once: the
     /// caller should re-attach and replace what it shows from the fresh snapshot.
@@ -206,9 +208,9 @@ public final class MacConnection {
                         minVersion: RemoteProtocol.phoneVersions.lowerBound,
                         maxVersion: RemoteProtocol.phoneVersions.upperBound))
                     switch reply {
-                    case .helloPhone(_, _, let macName, _):
+                    case .helloPhone(_, _, let macName, let commands):
                         guard !Task.isCancelled else { close(session); return }
-                        establish(session, macName: macName)
+                        establish(session, macName: macName, commands: commands)
                         return
                     case .refused:
                         close(session)
@@ -312,7 +314,8 @@ public final class MacConnection {
         throw ConnectionError.unreachable
     }
 
-    private func establish(_ session: Session, macName: String) {
+    private func establish(_ session: Session, macName: String, commands: [RemoteCommandInfo] = []) {
+        if !commands.isEmpty { self.commands = commands }
         session.established = true
         current = session
         state = .connected(macName: macName)

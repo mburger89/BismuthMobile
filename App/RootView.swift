@@ -22,7 +22,8 @@ struct RootView: View {
             if connected { Task { await app.didConnect() } }
         }
         .onChange(of: scenePhase) { _, phase in
-            Task { await app.setActive(phase == .active) }
+            // Only the background means away; the notification shade (inactive) keeps the app in the foreground.
+            Task { await app.setActive(phase != .background) }
         }
     }
 

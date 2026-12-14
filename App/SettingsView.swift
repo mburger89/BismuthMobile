@@ -19,6 +19,9 @@ struct SettingsView: View {
                 }
                 Section("Notifications") {
                     LabeledContent("Permission", value: notifications)
+                    if let failure = app.pushRegistrationError {
+                        LabeledContent("Push") { Text("Registration failed: \(failure)").foregroundStyle(.red) }
+                    }
                     if notificationsDenied {
                         Button("Open Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

@@ -5,10 +5,12 @@ import SwiftUI
 struct BlockView: View {
     let block: RemoteBlock
     let canAct: Bool
+    /// Called with the block's id and text when the user picks Edit on their own message.
+    var onEdit: ((String, String) -> Void)?
 
     var body: some View {
         switch block.block {
-        case .user(_, let text, let images):
+        case .user(let id, let text, let images):
             VStack(alignment: .trailing, spacing: 6) {
                 ForEach(images) { image in
                     Label(image.name, systemImage: "photo").font(.caption).foregroundStyle(.secondary)
@@ -20,6 +22,10 @@ struct BlockView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+            .contextMenu {
+                if canAct, let onEdit { Button("Edit", systemImage: "pencil") { onEdit(id, text) } }
+            }
+            .accessibilityAction(named: "Edit") { if canAct { onEdit?(id, text) } }
         case .assistant(_, let text, _):
             MarkdownView(text: text)
         case .thinking(_, let text):

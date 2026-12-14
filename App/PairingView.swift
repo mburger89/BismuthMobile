@@ -9,6 +9,7 @@ struct PairingView: View {
     @State private var model: PairingModel?
     @State private var pasted = ""
     @State private var scannerFailed = false
+    @State private var scanGeneration = 0
 
     private var canScan: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable && !scannerFailed }
 
@@ -19,7 +20,7 @@ struct PairingView: View {
                 Text("Open Bismuth on your Mac, show the pairing code, and point the camera at it.")
                     .foregroundStyle(.secondary)
                 if canScan {
-                    QRScannerView { link in Task { await pair(link) } }
+                    QRScannerView(generation: scanGeneration) { link in Task { await pair(link) } }
                         .aspectRatio(1, contentMode: .fit)
                         .clipShape(.rect(cornerRadius: 20))
                         .accessibilityLabel("Camera view for scanning the pairing code")
@@ -56,46 +57,80 @@ struct PairingView: View {
     }
 
     private func pair(_ link: String) async {
-        await model?.pair(link: link)
+        if await model?.pair(link: link) == false { scanGeneration += 1 }
     }
 }
 
-/// A live camera view that reports the first QR code it reads.
+/// A live camera view that reports a QR code it reads. After a code is taken it reports no more until `generation`
+/// changes (the caller bumps it when pairing failed, so the next scan works).
 struct QRScannerView: UIViewControllerRepresentable {
+    let generation: Int
     let onCode: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
 
-    func makeUIViewController(context: Context) -> DataScannerViewController {
+    func makeUIViewController(context: Context) -> ScannerHost {
         let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
                                                 qualityLevel: .balanced, recognizesMultipleItems: false,
                                                 isHighFrameRateTrackingEnabled: false, isHighlightingEnabled: true)
         scanner.delegate = context.coordinator
-        return scanner
+        return ScannerHost(scanner: scanner)
     }
 
-    /// Scanning can only start once the view is on screen, so each update tries again until it is running.
-    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
-        if !scanner.isScanning, scanner.view.window != nil { try? scanner.startScanning() }
+    func updateUIViewController(_ host: ScannerHost, context: Context) {
+        context.coordinator.onCode = onCode
+        if context.coordinator.generation != generation {
+            context.coordinator.generation = generation
+            context.coordinator.reset()
+        }
     }
 
-    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
-        scanner.stopScanning()
+    /// Holds the scanner as a child and starts it from `viewDidAppear`, the first moment scanning can start.
+    final class ScannerHost: UIViewController {
+        let scanner: DataScannerViewController
+
+        init(scanner: DataScannerViewController) {
+            self.scanner = scanner
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            addChild(scanner)
+            scanner.view.frame = view.bounds
+            scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(scanner.view)
+            scanner.didMove(toParent: self)
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            try? scanner.startScanning()
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            scanner.stopScanning()
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let onCode: (String) -> Void
-        private var reported = false
+        var onCode: (String) -> Void
+        var generation = 0
+        private var gate = ScanGate()
 
         init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
 
+        func reset() { gate.reset() }
+
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem],
                          allItems: [RecognizedItem]) {
-            guard !reported else { return }
             for item in addedItems {
-                if case .barcode(let barcode) = item, let text = barcode.payloadStringValue, text.hasPrefix("bismuth-pair://") {
-                    reported = true
+                if case .barcode(let barcode) = item, let text = barcode.payloadStringValue, text.hasPrefix("bismuth-pair://"),
+                   gate.accept() {
                     onCode(text)
                     return
                 }

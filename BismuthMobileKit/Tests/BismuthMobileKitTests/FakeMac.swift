@@ -10,6 +10,7 @@ final class FakeMac: @unchecked Sendable {
     let deviceID = UUID()
     let macName = "Test Mac"
     let code = "123456"
+    var commands: [RemoteCommandInfo] = []
     /// When set, the handshake is answered with `.versionMismatch(updatePhone:)`.
     var versionGap: Bool? { get { lock.withLock { _versionGap } } set { lock.withLock { _versionGap = newValue } } }
     /// Answers every request after the handshake.
@@ -128,7 +129,7 @@ final class FakeMac: @unchecked Sendable {
         case .helloPhone(_, let key, _, _):
             if key == self.key {
                 peer.greeted = true
-                write(.reply(id: message.id, .helloPhone(version: 2, appVersion: "1.0", macName: macName, commands: [])), to: peer)
+                write(.reply(id: message.id, .helloPhone(version: 2, appVersion: "1.0", macName: macName, commands: commands)), to: peer)
             } else {
                 write(.reply(id: message.id, .refused("This phone isn't paired.")), to: peer, thenClose: true)
             }

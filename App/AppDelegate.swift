@@ -22,10 +22,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let token = deviceToken.map { String(format: "%02x", $0) }.joined()
-        Task { @MainActor in await AppState.shared.receivedPushToken(token) }
+        Task { @MainActor in
+            AppState.shared.pushRegistrationError = nil
+            await AppState.shared.receivedPushToken(token)
+        }
     }
 
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        let text = error.localizedDescription
+        Task { @MainActor in AppState.shared.pushRegistrationError = text }
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {

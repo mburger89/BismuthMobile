@@ -41,6 +41,8 @@ final class AppState {
     var showTaskCard = false
     var showModels = false
     var isActive = true
+    /// Why registering for remote notifications failed, for Settings.
+    var pushRegistrationError: String?
     /// Set by a notification tap: the chat to open once the app is up.
     var pendingChat: UUID?
 
@@ -167,8 +169,8 @@ final class AppState {
         case "list": break
         case "chat-code": path = [.chat(PreviewMac.codeID)]
         case "chat-approval": path = [.chat(PreviewMac.approvalID)]
-        case "chat-running": path = [.chat(PreviewMac.runningID)]
-        case "task": path = [.chat(PreviewMac.runningID)]; showTaskCard = true
+        case "chat-running", "slash", "edit": path = [.chat(PreviewMac.runningID)]
+        case "task", "task-edit": path = [.chat(PreviewMac.runningID)]; showTaskCard = true
         case "models", "confirm": path = [.chat(PreviewMac.runningID)]; showModels = true
         case "settings": showSettings = true
         case "offline", "offline-chat":

@@ -99,3 +99,59 @@ struct ScreenModelTests {
         #expect(ToolBlockRecord(call: call, status: .done).argumentLines == ["a: hi", "b: 2"])
     }
 }
+
+@Suite struct ComposerLogicTests {
+    let commands = [RemoteCommandInfo(name: "model", help: "Switch", takesArgument: true),
+                    RemoteCommandInfo(name: "/stop", help: "Stop", takesArgument: false),
+                    RemoteCommandInfo(name: "task", help: "Card", takesArgument: false)]
+
+    @Test func slashListsAndFilters() {
+        #expect(SlashCommands.matches("/", in: commands).count == 3)
+        #expect(SlashCommands.matches("/st", in: commands).map(\.name) == ["/stop"])
+        #expect(SlashCommands.matches("/TA", in: commands).map(\.name) == ["task"])
+        #expect(SlashCommands.matches("/zzz", in: commands).isEmpty)
+    }
+
+    @Test func ordinaryTextAndFinishedCommandsShowNothing() {
+        #expect(SlashCommands.matches("hello", in: commands).isEmpty)
+        #expect(SlashCommands.matches("/model big", in: commands).isEmpty)
+        #expect(SlashCommands.matches("", in: commands).isEmpty)
+    }
+
+    @Test func completionAddsSpaceOnlyForArguments() {
+        #expect(SlashCommands.completion(for: commands[0]) == "/model ")
+        #expect(SlashCommands.completion(for: commands[1]) == "/stop")
+    }
+
+    @Test func draftYieldsOnlyChangedEdits() {
+        let card = TaskCard(goal: CardLine(text: "G", by: .user), plan: [PlanItem(text: "a", status: .done), PlanItem(text: "b", status: .todo)],
+                            now: CardLine(text: "N", by: .model))
+        var draft = TaskCardDraft(card)
+        #expect(draft.edits(against: card).isEmpty)
+        draft.goal = "G2"
+        draft.plan = "a\n\n  c  \n"
+        draft.next = "X"
+        #expect(draft.edits(against: card) == [.goal("G2"), .plan(["a", "c"]), .next("X")])
+    }
+
+    @Test func scanGateTakesOneCodeUntilReset() {
+        var gate = ScanGate()
+        let first = gate.accept()
+        let second = gate.accept()
+        gate.reset()
+        let third = gate.accept()
+        #expect(first && !second && third)
+    }
+
+    @MainActor @Test func connectionKeepsTheMacsCommands() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        mac.commands = commands
+        let creds = PhoneCredentials(deviceID: mac.deviceID, key: mac.key, macName: mac.macName,
+                                     invite: PairingInvite(host: "127.0.0.1", addresses: [], port: mac.port, macName: mac.macName,
+                                                           code: mac.code, minVersion: 2, maxVersion: 2))
+        let connection = MacConnection(credentials: MemoryCredentialStore(creds))
+        await connection.connect()
+        #expect(connection.commands == commands)
+    }
+}
