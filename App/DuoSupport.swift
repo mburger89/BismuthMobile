@@ -1,3 +1,4 @@
+import BismuthMobileKit
 import SwiftUI
 
 // iPhone Duo adoption helpers. The Duo APIs arrive in iOS 27.0/27.1 and the app still deploys to iOS 26,
@@ -38,50 +39,35 @@ extension ToolbarContent {
     }
 }
 
-/// True while a fold divides the display. Never true on a flat display.
-struct FoldState: ViewModifier {
-    @Binding var isFolded: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 27.1, *) {
-            content.onGeometryChange(for: Bool.self) { proxy in
-                proxy.reservedRegions(kind: .division).contains { $0.isActive }
-            } action: { isFolded = $0 }
-        } else {
-            content
-        }
-    }
-}
-
-extension View {
-    func trackingFold(_ isFolded: Binding<Bool>) -> some View { modifier(FoldState(isFolded: isFolded)) }
-}
-
-/// The transcript and the composer. On iOS 27.1 and later an overlay arrangement keeps the composer over the
-/// bottom of the transcript on a flat display, and puts the composer under the fold and the transcript above it
-/// when the Duo is partly folded. Earlier systems use a bottom inset.
+/// The transcript and the composer. Before iOS 27.1 the composer is a bottom inset. From 27.1 the chat reads the fold from
+/// `reservedRegions`; with a horizontal fold across it (laptop pose) the transcript fills the part above the fold and the
+/// composer the part below, and nothing sits on the fold. The layout is one stack in both cases, so the composer keeps its
+/// draft when the Duo folds or opens.
 struct ComposerArrangement<Transcript: View, Composer: View>: View {
     @ViewBuilder let transcript: Transcript
     @ViewBuilder let composer: Composer
-    @State private var isFolded = false
-    @State private var composerHeight: CGFloat = 0
 
     var body: some View {
         if #available(iOS 27.1, *) {
-            ArrangementView {
-                composer
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
-                    // Flat display: the primary view covers the whole arrangement, so pin the composer to its bottom.
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            } secondary: {
-                transcript
-                    .contentMargins(.bottom, isFolded ? 0 : composerHeight, for: .scrollContent)
-                    .contentMargins(.bottom, isFolded ? 0 : composerHeight, for: .scrollIndicators)
+            GeometryReader { proxy in
+                let placement = FoldLayout.place(container: CGRect(origin: .zero, size: proxy.size),
+                                                 divisions: proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame))
+                VStack(spacing: 0) {
+                    transcript.frame(maxHeight: transcriptHeight(placement))
+                    Color.clear.frame(height: gap(placement)).allowsHitTesting(false).accessibilityHidden(true)
+                    composer
+                }
             }
-            .arrangementViewStyle(.overlay)
-            .trackingFold($isFolded)
         } else {
             transcript.safeAreaInset(edge: .bottom) { composer }
         }
+    }
+
+    private func transcriptHeight(_ placement: FoldPlacement) -> CGFloat {
+        if case .splitAtFold(let top, _) = placement { top } else { .infinity }
+    }
+
+    private func gap(_ placement: FoldPlacement) -> CGFloat {
+        if case .splitAtFold(let top, let bottom) = placement { bottom - top } else { 0 }
     }
 }

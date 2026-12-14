@@ -38,8 +38,8 @@ writes the pairing link into that folder. See `docs/phone-followups.md` in Bismu
 ## iPhone Duo
 
 The app follows Apple's "Preparing your app for iPhone Duo": the chat list and the open chat sit side by side in a split view
-when the window is wide (collapsing to a stack on the outer display), the composer and transcript use an overlay
-arrangement view so they sit on either side of the fold when the Duo is partly folded, and toolbar items carry an icon, a title, a
+when the window is wide (collapsing to a stack on the outer display), the chat reads the fold from `reservedRegions`
+(pure logic in `FoldLayout`, tested in the kit) so the transcript and composer sit on either side of a horizontal fold, and toolbar items carry an icon, a title, a
 semantic placement and a visibility priority so the vertical bars keep Task card, Model and Stop in view. Duo-only SwiftUI
 APIs (iOS 27.0/27.1) are wrapped in `App/DuoSupport.swift`; the app still deploys to iOS 26.
 
@@ -48,10 +48,11 @@ menus offer none either. Launched from the command line the Duo stays closed, so
 checked by script. Check these by hand in Device Hub (open the pose controls for the iPhone Duo simulator), with
 `-preview-mac` and the `-preview-screen` values `list`, `chat-code`, `chat-running`, `task`, `models`, `settings`:
 
-- Open, wide (landscape) and open, tall (portrait): chat list beside the chat on the wide inner display, selection
-  highlighted, the toolbar vertical on the chat column's side, no horizontal scrolling.
-- Partly folded, laptop and book poses: transcript above (or left of) the fold, composer below (or right of) it, nothing
-  interactive on the fold, the keyboard still shows the composer.
-- Tent pose and rotating in every pose, including the notification tap, new chat and `chatSwitched` flows on the wide layout.
+- Open, wide (landscape): chat list beside the chat, selection highlighted, the chat's toolbar vertical, no horizontal scrolling.
+- Open, tall (portrait): same checks; the list and chat may collapse to a stack, with back working.
+- Laptop pose (horizontal fold): transcript above the fold, composer below it, nothing interactive on the fold; the keyboard
+  raises the composer and it stays usable; a typed draft survives folding and opening.
+- Book pose (vertical fold): the split view's columns fall either side of the fold; the chat stays a plain full column.
+- Tent pose, and rotating in every pose; notification tap, new chat and `chatSwitched` on the wide layout.
 - Sheets (Task card, Model, Settings, Edit message) on the inner display: toolbar placement follows the sheet's placement.
 - Dynamic Type at the largest accessibility size and VoiceOver reading the toolbar items by their titles.
