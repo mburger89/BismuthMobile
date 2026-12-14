@@ -1,0 +1,33 @@
+name: Bismuth
+options:
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: VH3VD452Q2
+    SWIFT_VERSION: "6.0"
+packages:
+  BismuthMobileKit:
+    path: BismuthMobileKit
+targets:
+  Bismuth:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: BismuthMobileKit
+    entitlements:
+      path: App/Bismuth.entitlements
+      properties:
+        aps-environment: development
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Bismuth
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Bismuth uses the camera to scan the pairing code on your Mac and to take photos you send.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.bismuth.BismuthMobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"

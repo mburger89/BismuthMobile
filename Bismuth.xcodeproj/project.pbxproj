@@ -1,0 +1,347 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1BE22D7789A997120B0D8427 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 56FD407738F4904429E477FD /* Assets.xcassets */; };
+		A16B9CF9D7A604BA64E91755 /* BismuthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927527347D6D56D49F96DBCD /* BismuthApp.swift */; };
+		E0AB999E0673372A964FA799 /* BismuthMobileKit in Frameworks */ = {isa = PBXBuildFile; productRef = BDC7393C4E079D8B006C893E /* BismuthMobileKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		376A812FDF72BDFBFBA57883 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4CE45A5CCFE20400F2946448 /* Bismuth.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bismuth.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		56FD407738F4904429E477FD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		927527347D6D56D49F96DBCD /* BismuthApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BismuthApp.swift; sourceTree = "<group>"; };
+		9AA23C8C31CDD43B06FE7484 /* BismuthMobileKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BismuthMobileKit; path = BismuthMobileKit; sourceTree = SOURCE_ROOT; };
+		ACAB853CEAADC960403E4782 /* Bismuth.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bismuth.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0108EA9D611F860032780292 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E0AB999E0673372A964FA799 /* BismuthMobileKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		80B9964839CF28EA1D028263 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				9AA23C8C31CDD43B06FE7484 /* BismuthMobileKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		87623ECEF38640C913C45A6D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				56FD407738F4904429E477FD /* Assets.xcassets */,
+				ACAB853CEAADC960403E4782 /* Bismuth.entitlements */,
+				927527347D6D56D49F96DBCD /* BismuthApp.swift */,
+				376A812FDF72BDFBFBA57883 /* Info.plist */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9905BAFC33E7FA3B221EC331 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4CE45A5CCFE20400F2946448 /* Bismuth.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D19B314C5D82DA8C10A60186 = {
+			isa = PBXGroup;
+			children = (
+				87623ECEF38640C913C45A6D /* App */,
+				80B9964839CF28EA1D028263 /* Packages */,
+				9905BAFC33E7FA3B221EC331 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A5B829E39C5440E11723E3BF /* Bismuth */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4CE9D425081346C772FBF85 /* Build configuration list for PBXNativeTarget "Bismuth" */;
+			buildPhases = (
+				034196AFF747D8C515E78D27 /* Sources */,
+				2573A6CFDB03A07078FE44C5 /* Resources */,
+				0108EA9D611F860032780292 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Bismuth;
+			packageProductDependencies = (
+				BDC7393C4E079D8B006C893E /* BismuthMobileKit */,
+			);
+			productName = Bismuth;
+			productReference = 4CE45A5CCFE20400F2946448 /* Bismuth.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A32C0BF06874CE923D95A3B9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A5B829E39C5440E11723E3BF = {
+						DevelopmentTeam = VH3VD452Q2;
+					};
+				};
+			};
+			buildConfigurationList = 4AE048F7CBC55BBCEF494F5D /* Build configuration list for PBXProject "Bismuth" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D19B314C5D82DA8C10A60186;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				456FDC6D3A4BB84152E26134 /* XCLocalSwiftPackageReference "BismuthMobileKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9905BAFC33E7FA3B221EC331 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A5B829E39C5440E11723E3BF /* Bismuth */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2573A6CFDB03A07078FE44C5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1BE22D7789A997120B0D8427 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		034196AFF747D8C515E78D27 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A16B9CF9D7A604BA64E91755 /* BismuthApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0C51E8490CE9185CCF3F8A75 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Bismuth.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bismuth.BismuthMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		22C1997000650FAC8FE10B17 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Bismuth.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bismuth.BismuthMobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		866659E6A0873CF177607231 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = VH3VD452Q2;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F6844361FCC1A5F363A1EEE7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = VH3VD452Q2;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4AE048F7CBC55BBCEF494F5D /* Build configuration list for PBXProject "Bismuth" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6844361FCC1A5F363A1EEE7 /* Debug */,
+				866659E6A0873CF177607231 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D4CE9D425081346C772FBF85 /* Build configuration list for PBXNativeTarget "Bismuth" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				22C1997000650FAC8FE10B17 /* Debug */,
+				0C51E8490CE9185CCF3F8A75 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		456FDC6D3A4BB84152E26134 /* XCLocalSwiftPackageReference "BismuthMobileKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = BismuthMobileKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BDC7393C4E079D8B006C893E /* BismuthMobileKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BismuthMobileKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A32C0BF06874CE923D95A3B9 /* Project object */;
+}
