@@ -10,13 +10,13 @@ public enum ActionResult: Equatable, Sendable {
     case unreachable
 }
 
-/// The Allow and Deny buttons on an approval notification. The push payload carries `chatID` and `blockID`.
+/// The Allow and Deny buttons on an approval notification. The push payload carries `chat` and `block`.
 public enum NotificationActions {
     public static let category = "APPROVAL"
     public static let allow = "ALLOW"
     public static let deny = "DENY"
-    public static let chatIDKey = "chatID"
-    public static let blockIDKey = "blockID"
+    public static let chatIDKey = "chat"
+    public static let blockIDKey = "block"
     static let alreadyAnsweredLine = "Already answered."
 
     /// Connects (waiting at most `timeout`), opens the chat for this connection and sends the answer. A connection this

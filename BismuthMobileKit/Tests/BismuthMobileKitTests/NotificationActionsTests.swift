@@ -7,7 +7,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct NotificationActionsTests {
     let chatID = UUID()
-    var userInfo: [AnyHashable: Any] { ["chatID": chatID.uuidString, "blockID": "blk-1"] }
+    var userInfo: [AnyHashable: Any] { ["chat": chatID.uuidString, "block": "blk-1"] }
 
     func credentials(_ mac: FakeMac) -> PhoneCredentials {
         PhoneCredentials(deviceID: mac.deviceID, key: mac.key, macName: mac.macName,
