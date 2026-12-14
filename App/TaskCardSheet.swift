@@ -24,13 +24,13 @@ struct TaskCardSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if draft != nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { draft = nil } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { draft = nil } }
+                    ToolbarItem(placement: .prominentAction) { Button("Save", role: .confirm) { Task { await save() } } }
                 } else {
                     ToolbarItem(placement: .cancellationAction) {
-                        if canEdit { Button("Edit") { draft = TaskCardDraft(card) } }
+                        if canEdit { Button("Edit", systemImage: "pencil") { draft = TaskCardDraft(card) } }
                     }
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    ToolbarItem(placement: .prominentAction) { Button("Done", role: .confirm) { dismiss() } }
                 }
             }
         }

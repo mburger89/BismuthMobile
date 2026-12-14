@@ -18,6 +18,29 @@ struct ChatView: View {
 
     var body: some View {
         @Bindable var app = app
+        ComposerArrangement {
+            transcript
+        } composer: {
+            ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands)
+        }
+        .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbarItems }
+        .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(chat: chat, canEdit: !chat.isReadOnly && !isUnreachable) }
+        .sheet(isPresented: $app.showModels) { ModelPickerView() }
+        .sheet(item: $editing) { target in EditMessageSheet(chat: chat, target: target) }
+        .onChange(of: chatID) { editing = nil }
+        .task(id: chatID) {
+            await chat.open(chatID)
+            #if DEBUG
+            if app.launch.screen == "edit", case .user(let id, let text, _)? = chat.blocks.first?.block {
+                editing = EditTarget(id: id, text: text)
+            }
+            #endif
+        }
+    }
+
+    private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -41,36 +64,35 @@ struct ChatView: View {
             .onChange(of: chat.blocks.count) { withAnimation { proxy.scrollTo("bottom") } }
             .onChange(of: chat.blocks.last?.block.textLength) { proxy.scrollTo("bottom") }
         }
-        .safeAreaInset(edge: .bottom) { ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands) }
-        .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+    }
+
+    @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
+        if chat.flags.generating {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Task card", systemImage: "checklist") { app.showTaskCard = true }
+                Button("Stop", systemImage: "stop.fill") { Task { await chat.stop() } }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis.circle") {
-                    Button("Model: \(chat.modelName ?? "Choose")", systemImage: "cpu") { app.showModels = true }
-                        .disabled(chat.isReadOnly)
-                    Toggle("Thinking", systemImage: "brain", isOn: Binding(get: { chat.flags.thinking },
-                                                                             set: { on in Task { await chat.setThinking(on) } }))
-                        .disabled(chat.isReadOnly)
-                    Button("Run again", systemImage: "arrow.clockwise") { Task { await chat.rerun() } }
-                        .disabled(chat.isReadOnly || chat.flags.generating)
-                }
+            .overflow(.high)
+        }
+        ToolbarItem(placement: .pinnedAction) {
+            Button("Task card", systemImage: "checklist") { app.showTaskCard = true }
+        }
+        .overflow(.medium)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Model", systemImage: "cpu") { app.showModels = true }
+                .accessibilityValue(chat.modelName ?? "None chosen")
+                .disabled(chat.isReadOnly)
+        }
+        .overflow(.normal)
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu("More", systemImage: "ellipsis.circle") {
+                Toggle("Thinking", systemImage: "brain", isOn: Binding(get: { chat.flags.thinking },
+                                                                         set: { on in Task { await chat.setThinking(on) } }))
+                    .disabled(chat.isReadOnly)
+                Button("Run again", systemImage: "arrow.clockwise") { Task { await chat.rerun() } }
+                    .disabled(chat.isReadOnly || chat.flags.generating)
             }
         }
-        .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(chat: chat, canEdit: !chat.isReadOnly && !isUnreachable) }
-        .sheet(isPresented: $app.showModels) { ModelPickerView() }
-        .sheet(item: $editing) { target in EditMessageSheet(chat: chat, target: target) }
-        .task(id: chatID) {
-            await chat.open(chatID)
-            #if DEBUG
-            if app.launch.screen == "edit", case .user(let id, let text, _)? = chat.blocks.first?.block {
-                editing = EditTarget(id: id, text: text)
-            }
-            #endif
-        }
+        .overflow(.low)
     }
 }
 
@@ -109,9 +131,9 @@ struct EditMessageSheet: View {
                 .navigationTitle("Edit message")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Send") {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                    ToolbarItem(placement: .prominentAction) {
+                        Button("Send", systemImage: "arrow.up", role: .confirm) {
                             let id = target.id, text = target.text
                             Task { await chat.edit(id, text) }
                             dismiss()

@@ -36,7 +36,13 @@ final class AppState {
     let cache: OfflineCache
     let credentials: any CredentialStore
 
+    /// The open chat as a path of at most one route; notification taps, `chatSwitched` and debug screens set it.
     var path: [Route] = []
+    /// The same thing as a selection, for the split view: the chat list highlights it and the detail column shows it.
+    var selection: Route? {
+        get { path.last }
+        set { path = newValue.map { [$0] } ?? [] }
+    }
     var showSettings = false
     var showTaskCard = false
     var showModels = false

@@ -17,7 +17,7 @@ struct ModelPickerView: View {
             }
             .navigationTitle("Model")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } }
         }
         .task {
             let model = ModelPickerModel(connection: app.connection)

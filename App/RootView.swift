@@ -14,7 +14,7 @@ struct RootView: View {
             case .updateNeeded(let phone):
                 UpdateNeededView(phone: phone)
             case .connecting, .connected, .unreachable:
-                ChatListView()
+                ChatsSplitView()
             }
         }
         .task { await app.start() }

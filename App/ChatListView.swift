@@ -1,58 +1,53 @@
 import BismuthMobileKit
 import SwiftUI
 
+/// The chat list: the sidebar of the split view. Selecting a row opens that chat in the detail column.
 struct ChatListView: View {
     @Environment(AppState.self) private var app
     @State private var deleting: RemoteChat?
 
     var body: some View {
         @Bindable var app = app
-        NavigationStack(path: $app.path) {
-            List {
-                if let status = statusRow { status.listRowSeparator(.hidden) }
-                ForEach(app.list.chats, id: \.id) { chat in
-                    NavigationLink(value: Route.chat(chat.id)) { ChatRow(chat: chat) }
-                        .swipeActions(edge: .trailing) {
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = chat }
-                            if chat.state.isBusy {
-                                Button("Stop", systemImage: "stop.fill") { Task { await app.list.stop(chat.id) } }
-                                    .tint(.orange)
-                            }
+        List(selection: $app.selection) {
+            if let status = statusRow { status.listRowSeparator(.hidden) }
+            ForEach(app.list.chats, id: \.id) { chat in
+                NavigationLink(value: Route.chat(chat.id)) { ChatRow(chat: chat) }
+                    .swipeActions(edge: .trailing) {
+                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = chat }
+                        if chat.state.isBusy {
+                            Button("Stop", systemImage: "stop.fill") { Task { await app.list.stop(chat.id) } }
+                                .tint(.orange)
                         }
-                }
-                if let error = app.list.lastError {
-                    Text(error).font(.callout).foregroundStyle(.red)
-                }
+                    }
             }
-            .listStyle(.plain)
-            .overlay {
-                if app.list.chats.isEmpty, case .connected = app.connection.state {
-                    ContentUnavailableView("No chats yet", systemImage: "bubble.left.and.bubble.right",
-                                           description: Text("Start one with the new chat button."))
-                }
+            if let error = app.list.lastError {
+                Text(error).font(.callout).foregroundStyle(.red)
             }
-            .refreshable { await app.list.refresh() }
-            .navigationTitle("Chats")
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .chat(let id): ChatView(chatID: id)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Settings", systemImage: "gearshape") { app.showSettings = true }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("New chat", systemImage: "square.and.pencil") { app.path = [.chat(nil)] }
-                        .disabled(!isConnected)
-                }
-            }
-            .sheet(isPresented: $app.showSettings) { SettingsView() }
-            .confirmationDialog("Delete this chat?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                                titleVisibility: .visible, presenting: deleting) { chat in
-                Button("Delete \(chat.title)", role: .destructive) { Task { await app.list.delete(chat.id) } }
-            } message: { _ in Text("It is deleted on your Mac too.") }
         }
+        .listStyle(.plain)
+        .overlay {
+            if app.list.chats.isEmpty, case .connected = app.connection.state {
+                ContentUnavailableView("No chats yet", systemImage: "bubble.left.and.bubble.right",
+                                       description: Text("Start one with the new chat button."))
+            }
+        }
+        .refreshable { await app.list.refresh() }
+        .navigationTitle("Chats")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Settings", systemImage: "gearshape") { app.showSettings = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New chat", systemImage: "square.and.pencil") { app.selection = .chat(nil) }
+                    .disabled(!isConnected)
+            }
+            .overflow(.high)
+        }
+        .sheet(isPresented: $app.showSettings) { SettingsView() }
+        .confirmationDialog("Delete this chat?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { chat in
+            Button("Delete \(chat.title)", role: .destructive) { Task { await app.list.delete(chat.id) } }
+        } message: { _ in Text("It is deleted on your Mac too.") }
     }
 
     private var isConnected: Bool {

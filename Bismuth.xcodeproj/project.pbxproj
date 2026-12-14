@@ -21,6 +21,8 @@
 		C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D903E9C2D5E78552FB83EAB /* ChatView.swift */; };
 		C241EF15C0C06A060DF543F9 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCD9E1B91302F548C0D5B25 /* AppState.swift */; };
 		C84814172EA1A080A8B3D8E7 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70165A34964F4F084660F53 /* AppDelegate.swift */; };
+		D2EEFA5C9576FB8C6DDA22CC /* DuoSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53ED4DA718C911EFF477E747 /* DuoSupport.swift */; };
+		DA3663306BC19F90418C0346 /* ChatsSplitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43EE2E5C98080FFD8E42B525 /* ChatsSplitView.swift */; };
 		E0AB999E0673372A964FA799 /* BismuthMobileKit in Frameworks */ = {isa = PBXBuildFile; productRef = BDC7393C4E079D8B006C893E /* BismuthMobileKit */; };
 /* End PBXBuildFile section */
 
@@ -29,8 +31,10 @@
 		14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageViews.swift; sourceTree = "<group>"; };
 		376A812FDF72BDFBFBA57883 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		43EE2E5C98080FFD8E42B525 /* ChatsSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsSplitView.swift; sourceTree = "<group>"; };
 		4CE45A5CCFE20400F2946448 /* Bismuth.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bismuth.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		50C383D5A5AF5A16F63F285B /* TaskCardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardSheet.swift; sourceTree = "<group>"; };
+		53ED4DA718C911EFF477E747 /* DuoSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoSupport.swift; sourceTree = "<group>"; };
 		56FD407738F4904429E477FD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		58006639967A49B64F7C7A1F /* ModelPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelPickerView.swift; sourceTree = "<group>"; };
 		6D903E9C2D5E78552FB83EAB /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
@@ -75,8 +79,10 @@
 				927527347D6D56D49F96DBCD /* BismuthApp.swift */,
 				7F19B938A7E268A5CFD456E2 /* CameraPicker.swift */,
 				06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */,
+				43EE2E5C98080FFD8E42B525 /* ChatsSplitView.swift */,
 				6D903E9C2D5E78552FB83EAB /* ChatView.swift */,
 				7A303A4D489D33FC53279D2B /* ComposerView.swift */,
+				53ED4DA718C911EFF477E747 /* DuoSupport.swift */,
 				376A812FDF72BDFBFBA57883 /* Info.plist */,
 				28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */,
 				58006639967A49B64F7C7A1F /* ModelPickerView.swift */,
@@ -186,7 +192,9 @@
 				376D7A49BD3D2C691B48CF95 /* CameraPicker.swift in Sources */,
 				1523DDEB1642A3B3BB4FF6C2 /* ChatListView.swift in Sources */,
 				C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */,
+				DA3663306BC19F90418C0346 /* ChatsSplitView.swift in Sources */,
 				A7BEB6FE62AE2FC7A37B50C5 /* ComposerView.swift in Sources */,
+				D2EEFA5C9576FB8C6DDA22CC /* DuoSupport.swift in Sources */,
 				61502DBE994048E0648DA4B9 /* MessageViews.swift in Sources */,
 				12F6E9EE103D3582B660B9E3 /* ModelPickerView.swift in Sources */,
 				2951174B6A015EC89798E43B /* PairingView.swift in Sources */,
