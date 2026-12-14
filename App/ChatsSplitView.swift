@@ -5,7 +5,12 @@ import SwiftUI
 /// `AppState.path`, so there is still one chat model and every way of opening a chat goes through the same place.
 struct ChatsSplitView: View {
     @Environment(AppState.self) private var app
-    @State private var compactColumn: NavigationSplitViewColumn = .sidebar
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var compactColumn: NavigationSplitViewColumn
+
+    init() {
+        _compactColumn = State(initialValue: AppState.shared.selection == nil ? .sidebar : .detail)
+    }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
@@ -19,7 +24,10 @@ struct ChatsSplitView: View {
                                        description: Text("Choose a chat, or start a new one."))
             }
         }
-        .onAppear { compactColumn = app.selection == nil ? .sidebar : .detail }
         .onChange(of: app.selection) { _, selection in compactColumn = selection == nil ? .sidebar : .detail }
+        // Back in the collapsed stack: forget the chat, so opening the same one again (row or notification) works.
+        .onChange(of: compactColumn) { _, column in
+            if column == .sidebar, horizontalSizeClass == .compact, app.selection != nil { app.selection = nil }
+        }
     }
 }

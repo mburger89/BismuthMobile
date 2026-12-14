@@ -37,4 +37,17 @@ import Testing
         let band = CGRect(x: 0, y: 380, width: 400, height: 40)
         #expect(FoldLayout.place(container: offset, divisions: [band]) == .splitAtFold(transcriptMaxY: 380, composerMinY: 420))
     }
+
+    @Test func firstQualifyingRegionWins() {
+        let vertical = CGRect(x: 180, y: 0, width: 40, height: 800)
+        let first = CGRect(x: 0, y: 300, width: 400, height: 20)
+        let second = CGRect(x: 0, y: 500, width: 400, height: 20)
+        #expect(FoldLayout.place(container: container, divisions: [vertical, first, second]) == .splitAtFold(transcriptMaxY: 300, composerMinY: 320))
+    }
+
+    @Test func widthThresholdIsNinetyPercent() {
+        #expect(FoldLayout.place(container: container, divisions: [CGRect(x: 0, y: 380, width: 360, height: 40)])
+                == .splitAtFold(transcriptMaxY: 380, composerMinY: 420))
+        #expect(FoldLayout.place(container: container, divisions: [CGRect(x: 0, y: 380, width: 359, height: 40)]) == .flat)
+    }
 }

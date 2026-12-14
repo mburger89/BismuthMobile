@@ -39,35 +39,39 @@ extension ToolbarContent {
     }
 }
 
-/// The transcript and the composer. Before iOS 27.1 the composer is a bottom inset. From 27.1 the chat reads the fold from
-/// `reservedRegions`; with a horizontal fold across it (laptop pose) the transcript fills the part above the fold and the
-/// composer the part below, and nothing sits on the fold. The layout is one stack in both cases, so the composer keeps its
-/// draft when the Duo folds or opens.
+/// Reports where the fold is, from `reservedRegions`, when the system has them (iOS 27.1).
+struct FoldTracking: ViewModifier {
+    @Binding var placement: FoldPlacement
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.onGeometryChange(for: FoldPlacement.self) { proxy in
+                FoldLayout.place(container: CGRect(origin: .zero, size: proxy.size),
+                                 divisions: proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame))
+            } action: { placement = $0 }
+        } else {
+            content
+        }
+    }
+}
+
+/// The transcript with the composer as a bottom inset, as on any iPhone. When a horizontal fold crosses the view (laptop
+/// pose, iOS 27.1) the transcript is held above the fold, so the composer, still at the bottom, is below it and nothing
+/// sits on the fold. The view tree is the same either way, so the composer keeps its draft when the Duo folds or opens.
 struct ComposerArrangement<Transcript: View, Composer: View>: View {
     @ViewBuilder let transcript: Transcript
     @ViewBuilder let composer: Composer
+    @State private var placement = FoldPlacement.flat
 
     var body: some View {
-        if #available(iOS 27.1, *) {
-            GeometryReader { proxy in
-                let placement = FoldLayout.place(container: CGRect(origin: .zero, size: proxy.size),
-                                                 divisions: proxy.reservedRegions(kind: .division).filter(\.isActive).map(\.frame))
-                VStack(spacing: 0) {
-                    transcript.frame(maxHeight: transcriptHeight(placement))
-                    Color.clear.frame(height: gap(placement)).allowsHitTesting(false).accessibilityHidden(true)
-                    composer
-                }
-            }
-        } else {
-            transcript.safeAreaInset(edge: .bottom) { composer }
-        }
+        transcript
+            .frame(maxHeight: transcriptHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            .modifier(FoldTracking(placement: $placement))
     }
 
-    private func transcriptHeight(_ placement: FoldPlacement) -> CGFloat {
-        if case .splitAtFold(let top, _) = placement { top } else { .infinity }
-    }
-
-    private func gap(_ placement: FoldPlacement) -> CGFloat {
-        if case .splitAtFold(let top, let bottom) = placement { bottom - top } else { 0 }
+    private var transcriptHeight: CGFloat {
+        if case .splitAtFold(let top, _) = placement { max(top, 0) } else { .infinity }
     }
 }

@@ -25,6 +25,7 @@ struct ChatView: View {
         }
         .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationSubtitle(chat.modelName ?? "")
         .toolbar { toolbarItems }
         .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(chat: chat, canEdit: !chat.isReadOnly && !isUnreachable) }
         .sheet(isPresented: $app.showModels) { ModelPickerView() }
@@ -78,13 +79,9 @@ struct ChatView: View {
         }
         .overflow(.medium)
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Model", systemImage: "cpu") { app.showModels = true }
-                .accessibilityValue(chat.modelName ?? "None chosen")
-                .disabled(chat.isReadOnly)
-        }
-        .overflow(.normal)
-        ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis.circle") {
+                Button("Model: \(chat.modelName ?? "Choose")", systemImage: "cpu") { app.showModels = true }
+                    .disabled(chat.isReadOnly)
                 Toggle("Thinking", systemImage: "brain", isOn: Binding(get: { chat.flags.thinking },
                                                                          set: { on in Task { await chat.setThinking(on) } }))
                     .disabled(chat.isReadOnly)

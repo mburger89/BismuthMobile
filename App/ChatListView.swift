@@ -41,12 +41,16 @@ struct ChatListView: View {
                 Button("New chat", systemImage: "square.and.pencil") { app.selection = .chat(nil) }
                     .disabled(!isConnected)
             }
-            .overflow(.high)
         }
         .sheet(isPresented: $app.showSettings) { SettingsView() }
         .confirmationDialog("Delete this chat?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { chat in
-            Button("Delete \(chat.title)", role: .destructive) { Task { await app.list.delete(chat.id) } }
+            Button("Delete \(chat.title)", role: .destructive) {
+                Task {
+                    await app.list.delete(chat.id)
+                    if app.list.lastError == nil, app.selection == .chat(chat.id) { app.selection = nil }
+                }
+            }
         } message: { _ in Text("It is deleted on your Mac too.") }
     }
 
