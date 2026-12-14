@@ -106,6 +106,36 @@ struct ChatModelTests {
         connection.disconnect()
     }
 
+    @Test func followsChatSwitchedFromTheMac() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let box = SnapshotBox(snapshot([user("u1")]))
+        serve(mac, box)
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        await connection.connect()
+        let model = ChatModel(connection: connection)
+        var switchedTo: [UUID] = []
+        var listChanges = 0
+        model.onChatSwitched = { switchedTo.append($0) }
+        model.onChatListChanged = { listChanges += 1 }
+        await model.open(chatID)
+        let newID = UUID()
+        box.value = RemoteSnapshot(chatID: newID, title: "Fresh", modelName: "M", card: TaskCard(), blocks: [assistant("a9", "new chat")],
+                                   hasMoreBefore: false, flags: RemoteFlags(), permissionLevel: .askFirst, loadLine: nil)
+        mac.send(event: .chatSwitched(chatID: newID, title: "Fresh"))
+        await eventually("new chat shown") { model.chatID == newID && model.blocks == [assistant("a9", "new chat")] }
+        #expect(model.title == "Fresh")
+        #expect(!model.isReadOnly)
+        #expect(switchedTo == [newID])
+        #expect(listChanges == 1)
+        #expect(mac.received.contains { $0.request == .open(chatID: newID) })
+        // The same chat again changes nothing.
+        mac.send(event: .chatSwitched(chatID: newID, title: "Fresh"))
+        await eventually("list refreshed again") { listChanges == 2 }
+        #expect(switchedTo == [newID])
+        connection.disconnect()
+    }
+
     @Test func offlineShowsCacheReadOnly() async {
         let (cache, dir) = tempCache()
         defer { try? FileManager.default.removeItem(at: dir) }

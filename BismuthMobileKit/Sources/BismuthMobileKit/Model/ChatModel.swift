@@ -21,6 +21,8 @@ public final class ChatModel {
     public private(set) var lastError: String?
     /// Called when the Mac says the chat list changed, so the list can refresh.
     @ObservationIgnored public var onChatListChanged: (@MainActor () -> Void)?
+    /// Called when the Mac moved this phone's chat to another one (for example after `/new`), so the screen can show it.
+    @ObservationIgnored public var onChatSwitched: (@MainActor (UUID) -> Void)?
 
     static let snapshotBlocks = 100
     static let olderPage = 50
@@ -123,7 +125,13 @@ public final class ChatModel {
             flags = new
             if finished { saveToCache() }
         case .loadChanged(let line): loadLine = line
-        case .chatListChanged, .chatSwitched: onChatListChanged?()
+        case .chatListChanged: onChatListChanged?()
+        case .chatSwitched(let id, let newTitle):
+            onChatListChanged?()
+            guard id != chatID else { break }
+            title = newTitle
+            onChatSwitched?(id)
+            await open(id)
         case .fellBehind:
             if chatID != nil { isReadOnly = true }
             await reattach()

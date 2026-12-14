@@ -80,6 +80,7 @@ final class AppState {
         list = ChatListModel(connection: connection, cache: cache)
         let list = list
         chat.onChatListChanged = { Task { await list.refresh() } }
+        chat.onChatSwitched = { [weak self] id in self?.path = [.chat(id)] }
     }
 
     // MARK: Launch
