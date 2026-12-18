@@ -20,6 +20,10 @@ public final class ChatModel {
     /// The messages waiting in this chat's queue on the Mac, oldest first.
     public private(set) var queue: [RemoteQueueItem] = []
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
+    /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
+    public var compactingRow: CompactingRow? {
+        flags.compacting ? CompactingRow(progress: flags.compactionProgress) : nil
+    }
     public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
     /// The last refusal or failure from a command, for the screen to show.
     public private(set) var lastError: String?
@@ -285,4 +289,11 @@ public final class ChatModel {
             return false
         }
     }
+}
+
+/// What the compaction row shows: a determinate bar when the Mac sent a fraction, else an indeterminate one.
+public struct CompactingRow: Equatable, Sendable {
+    public var progress: Double?
+    public var isDeterminate: Bool { progress != nil }
+    public init(progress: Double?) { self.progress = progress.map { min(1, max(0, $0)) } }
 }

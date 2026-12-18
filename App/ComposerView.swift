@@ -34,6 +34,19 @@ struct ComposerView: View {
                     }
                 }
             }
+            if let row = chat.compactingRow {
+                HStack(spacing: 10) {
+                    Text("Compacting").font(.subheadline).foregroundStyle(.secondary)
+                    if let progress = row.progress {
+                        ProgressView(value: progress)
+                    } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Compacting")
+                .accessibilityValue(row.progress.map { "\(Int($0 * 100)) percent" } ?? "")
+            }
             if running {
                 ViewThatFits(in: .horizontal) {
                     HStack {

@@ -80,6 +80,20 @@ struct QueueModelTests {
         await eventually("empty") { model.queue.isEmpty }
     }
 
+    @Test func compactingRowUsesProgress() async throws {
+        let (mac, model) = try await open(version: 3)
+        defer { mac.stop() }
+        #expect(model.compactingRow == nil)
+        mac.send(event: .flagsChanged(RemoteFlags(compacting: true)))
+        await eventually("indeterminate") { model.compactingRow == CompactingRow(progress: nil) }
+        #expect(model.compactingRow?.isDeterminate == false)
+        mac.send(event: .flagsChanged(RemoteFlags(compacting: true, compactionProgress: 0.35)))
+        await eventually("determinate") { model.compactingRow?.progress == 0.35 }
+        #expect(model.compactingRow?.isDeterminate == true)
+        mac.send(event: .flagsChanged(RemoteFlags()))
+        await eventually("gone") { model.compactingRow == nil }
+    }
+
     @Test func snapshotQueueApplied() async throws {
         let (mac, model) = try await open(version: 3, queue: [item("a", "first")])
         defer { mac.stop() }
