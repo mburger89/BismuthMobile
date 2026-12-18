@@ -18,6 +18,7 @@
 		9ACBB705A3E6D8885E29C4FD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */; };
 		A16B9CF9D7A604BA64E91755 /* BismuthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927527347D6D56D49F96DBCD /* BismuthApp.swift */; };
 		A7BEB6FE62AE2FC7A37B50C5 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A303A4D489D33FC53279D2B /* ComposerView.swift */; };
+		B0C641D9D1711F28C6C94C9E /* StatusLineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8D3DD6D88A27779736DFCF /* StatusLineView.swift */; };
 		C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D903E9C2D5E78552FB83EAB /* ChatView.swift */; };
 		C241EF15C0C06A060DF543F9 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCD9E1B91302F548C0D5B25 /* AppState.swift */; };
 		C84814172EA1A080A8B3D8E7 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70165A34964F4F084660F53 /* AppDelegate.swift */; };
@@ -46,6 +47,7 @@
 		A860F952EF9C01F7A81FB47D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		ACAB853CEAADC960403E4782 /* Bismuth.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bismuth.entitlements; sourceTree = "<group>"; };
 		AFCD9E1B91302F548C0D5B25 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		DF8D3DD6D88A27779736DFCF /* StatusLineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusLineView.swift; sourceTree = "<group>"; };
 		E70165A34964F4F084660F53 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -89,6 +91,7 @@
 				6FE02614C6B7D3158F2E6BA4 /* PairingView.swift */,
 				A860F952EF9C01F7A81FB47D /* RootView.swift */,
 				14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */,
+				DF8D3DD6D88A27779736DFCF /* StatusLineView.swift */,
 				50C383D5A5AF5A16F63F285B /* TaskCardSheet.swift */,
 			);
 			path = App;
@@ -200,6 +203,7 @@
 				2951174B6A015EC89798E43B /* PairingView.swift in Sources */,
 				4A6B8A5C3EBF813B72883575 /* RootView.swift in Sources */,
 				9ACBB705A3E6D8885E29C4FD /* SettingsView.swift in Sources */,
+				B0C641D9D1711F28C6C94C9E /* StatusLineView.swift in Sources */,
 				689FBB90EBB9747595643E0E /* TaskCardSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

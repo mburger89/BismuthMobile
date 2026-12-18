@@ -7,6 +7,7 @@ struct ComposerView: View {
     let chat: ChatModel
     let disabled: Bool
     let commands: [RemoteCommandInfo]
+    let onModelTap: () -> Void
 
     @Environment(\.dynamicTypeSize) private var sizeClass
     @State private var text = AppState.shared.launch.screen == "slash" ? "/" : ""
@@ -120,6 +121,7 @@ struct ComposerView: View {
                 .accessibilityLabel("Send")
                 .disabled(!canSend)
             }
+            StatusLineView(status: chat.status, onModelTap: onModelTap)
         }
         .padding(.horizontal).padding(.vertical, 8)
         .background(.bar)
