@@ -19,11 +19,21 @@ struct ComposerView: View {
     private var suggestions: [RemoteCommandInfo] { SlashCommands.matches(text, in: commands) }
     private var running: Bool { chat.flags.generating }
     private var canSend: Bool {
-        !disabled && !running && !sending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty)
+        !disabled && (!running || chat.supportsQueue) && !sending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty)
     }
 
     var body: some View {
         VStack(spacing: 8) {
+            if !chat.queue.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(chat.queue) { item in
+                        QueueRow(item: item, running: running, disabled: disabled,
+                                 onPullBack: { Task { await pullBack(item.id) } },
+                                 onSteer: { Task { await chat.steer(item.id) } },
+                                 onDelete: { Task { await chat.deleteQueued(item.id) } })
+                    }
+                }
+            }
             if running {
                 ViewThatFits(in: .horizontal) {
                     HStack {
@@ -144,5 +154,68 @@ struct ComposerView: View {
             text = ""
             photos = []
         }
+    }
+
+    /// Takes a queued message back into the box: its text after what is already typed, and its photos.
+    private func pullBack(_ id: String) async {
+        guard let pulled = await chat.pullBack(id) else { return }
+        text = text.isEmpty ? pulled.text : text + "\n" + pulled.text
+        photos += pulled.photos
+    }
+}
+
+/// One queued message above the box, with the same states and words as the Mac.
+private struct QueueRow: View {
+    let item: RemoteQueueItem
+    let running: Bool
+    let disabled: Bool
+    let onPullBack: () -> Void
+    let onSteer: () -> Void
+    let onDelete: () -> Void
+
+    private var takenLine: String {
+        item.takenBy == "Terminal" ? "Editing in Terminal" : "Editing on \(item.takenBy ?? "another device")"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onPullBack) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.text.isEmpty ? "Photos" : item.text).font(.subheadline).lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    if item.imageCount > 0 {
+                        Label("\(item.imageCount)", systemImage: "photo").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(disabled || item.state == .taken)
+            .accessibilityHint("Edit this message")
+            switch item.state {
+            case .queued:
+                Button(running ? "Steer" : "Send", action: onSteer)
+                    .buttonStyle(.bordered).controlSize(.small).disabled(disabled)
+                deleteButton
+            case .steering:
+                Text("Steering…").font(.caption).foregroundStyle(.secondary)
+                deleteButton
+            case .taken:
+                Text(takenLine).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+    }
+
+    private var deleteButton: some View {
+        Button(action: onDelete) {
+            Image(systemName: "xmark.circle.fill").font(.title3).frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .disabled(disabled)
+        .accessibilityLabel("Remove queued message")
     }
 }

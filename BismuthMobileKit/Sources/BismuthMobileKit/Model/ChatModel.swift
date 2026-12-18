@@ -17,6 +17,10 @@ public final class ChatModel {
     public private(set) var modelName: String?
     public private(set) var permissionLevel: PermissionLevel?
     public private(set) var loadLine: String?
+    /// The messages waiting in this chat's queue on the Mac, oldest first.
+    public private(set) var queue: [RemoteQueueItem] = []
+    /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
+    public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
     /// The last refusal or failure from a command, for the screen to show.
     public private(set) var lastError: String?
     /// Called when the Mac says the chat list changed, so the list can refresh.
@@ -35,6 +39,9 @@ public final class ChatModel {
     @ObservationIgnored private var listener: Task<Void, Never>?
     /// A new chat was asked for and has not been made yet (the Mac was out of reach).
     @ObservationIgnored private var wantsNewChat = false
+    /// Photos of the messages this phone queued, by queue item id, until the id leaves the queue.
+    @ObservationIgnored private var keptPhotos: [String: [Data]] = [:]
+    static let hasPictures = "Has pictures — edit it on the Mac"
 
     public init(connection: MacConnection, cache: OfflineCache? = nil) {
         self.connection = connection
@@ -49,7 +56,7 @@ public final class ChatModel {
         if connection.state == .notPaired { cache?.clear() }
         chatID = id
         lastError = nil
-        if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
+        if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = ""; setQueue([]) }
         isReadOnly = true
         wantsNewChat = id == nil
         do {
@@ -94,6 +101,7 @@ public final class ChatModel {
         flags = snapshot.flags
         permissionLevel = snapshot.permissionLevel
         loadLine = snapshot.loadLine
+        setQueue(snapshot.queue ?? [])
         isReadOnly = false
         cache?.save(chatID: snapshot.chatID, blocks: blocks)
     }
@@ -140,6 +148,7 @@ public final class ChatModel {
             flags = new
             if finished { saveToCache() }
         case .loadChanged(let line): loadLine = line
+        case .queueChanged(let items): setQueue(items)
         case .chatListChanged: onChatListChanged?()
         case .chatSwitched(let id, let newTitle):
             onChatListChanged?()
@@ -171,6 +180,12 @@ public final class ChatModel {
         }
     }
 
+    private func setQueue(_ items: [RemoteQueueItem]) {
+        queue = items
+        let ids = Set(items.map(\.id))
+        keptPhotos = keptPhotos.filter { ids.contains($0.key) }
+    }
+
     private func saveToCache() {
         guard let chatID, !isReadOnly else { return }
         cache?.save(chatID: chatID, blocks: blocks)
@@ -188,10 +203,45 @@ public final class ChatModel {
             return "Couldn't read that photo."
         }
         do {
-            if case .refused(let reason) = try await connection.request(.sendImages(text: text, images: images)) { return reason }
-            return nil
+            switch try await connection.request(.sendImages(text: text, images: images)) {
+            case .refused(let reason): return reason
+            case .queued(let itemID):
+                if !photos.isEmpty { keptPhotos[itemID] = photos }
+                return nil
+            default: return nil
+            }
         } catch {
             return error.localizedDescription
+        }
+    }
+
+    /// Hands a queued message to the running reply (the Mac sends the queue instead when nothing is running).
+    public func steer(_ itemID: String) async { await command(.steerQueued(itemID: itemID)) }
+    public func deleteQueued(_ itemID: String) async { await command(.deleteQueued(itemID: itemID)) }
+
+    /// Takes a queued message back for editing: its text and the photos this phone queued with it. Nil when it is gone,
+    /// refused, or has pictures this phone does not hold.
+    public func pullBack(_ itemID: String) async -> (text: String, photos: [Data])? {
+        guard let item = queue.first(where: { $0.id == itemID }) else { return nil }
+        let kept = keptPhotos[itemID] ?? []
+        if item.imageCount > 0 && kept.isEmpty {
+            lastError = Self.hasPictures
+            return nil
+        }
+        do {
+            switch try await connection.request(.takeQueued(itemID: itemID)) {
+            case .takenMessage(_, let text, _):
+                guard await command(.confirmTaken(itemID: itemID)) else { return nil }
+                return (text, kept)
+            case .refused(let reason):
+                lastError = reason
+                return nil
+            default:
+                return nil
+            }
+        } catch {
+            lastError = error.localizedDescription
+            return nil
         }
     }
 

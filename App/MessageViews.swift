@@ -20,6 +20,9 @@ struct BlockView: View {
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(Color.accentColor.opacity(0.18), in: .rect(cornerRadius: 18))
                 }
+                if block.steered == true {
+                    Text("Sent while working").font(.caption).foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .contextMenu {
