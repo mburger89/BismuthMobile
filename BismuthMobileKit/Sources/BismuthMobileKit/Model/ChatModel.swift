@@ -20,11 +20,11 @@ public final class ChatModel {
     /// The messages waiting in this chat's queue on the Mac, oldest first.
     public private(set) var queue: [RemoteQueueItem] = []
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
+    public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
     public var compactingRow: CompactingRow? {
         flags.compacting ? CompactingRow(progress: flags.compactionProgress) : nil
     }
-    public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
     /// The last refusal or failure from a command, for the screen to show.
     public private(set) var lastError: String?
     /// Called when the Mac says the chat list changed, so the list can refresh.
@@ -58,9 +58,11 @@ public final class ChatModel {
     public func open(_ id: UUID?) async {
         startListening()
         if connection.state == .notPaired { cache?.clear() }
+        // Opening the chat that is already open keeps its queue, and the photos kept for it, until the snapshot replaces them.
+        let otherChat = id == nil || id != chatID
         chatID = id
         lastError = nil
-        setQueue([])
+        if otherChat { setQueue([]) }
         if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
         wantsNewChat = id == nil
@@ -225,10 +227,15 @@ public final class ChatModel {
     public func deleteQueued(_ itemID: String) async { await command(.deleteQueued(itemID: itemID)) }
 
     /// Takes a queued message back for editing: its text and the photos this phone queued with it. Nil when it is gone,
-    /// refused, or has pictures this phone does not hold.
-    public func pullBack(_ itemID: String) async -> (text: String, photos: [Data])? {
+    /// refused, has pictures this phone does not hold, or has more than fit the box next to the `currentPhotos` already in it
+    /// (it stays queued).
+    public func pullBack(_ itemID: String, currentPhotos: Int = 0) async -> (text: String, photos: [Data])? {
         guard let item = queue.first(where: { $0.id == itemID }) else { return nil }
         let kept = keptPhotos[itemID] ?? []
+        if currentPhotos + item.imageCount > Self.photosPerMessage {
+            lastError = Self.tooManyPhotos
+            return nil
+        }
         if item.imageCount > 0 && kept.isEmpty {
             lastError = Self.hasPictures
             return nil
@@ -236,7 +243,9 @@ public final class ChatModel {
         do {
             switch try await connection.request(.takeQueued(itemID: itemID)) {
             case .takenMessage(_, let text, _):
-                guard await command(.confirmTaken(itemID: itemID)) else { return nil }
+                // The Mac has handed the message over, so it is ours now. If the confirm never arrives, the Mac puts the message
+                // back when the connection drops: a duplicate is better than a lost message.
+                await command(.confirmTaken(itemID: itemID))
                 return (text, kept)
             case .refused(let reason):
                 lastError = reason

@@ -125,6 +125,73 @@ struct QueueModelTests {
         #expect(kinds == ["take", "confirm q1"])
     }
 
+    @Test func pullBackKeepsTheMessageWhenTheConfirmFails() async throws {
+        let (mac, model) = try await open(version: 3, queue: nil) { request in
+            switch request {
+            case .sendImages: .reply(.queued(itemID: "q1"))
+            case .takeQueued: .reply(.takenMessage(itemID: "q1", text: "look", imageCount: 1))
+            case .confirmTaken: .reply(.refused("The Mac could not confirm."))
+            default: .reply(.ok)
+            }
+        }
+        defer { mac.stop() }
+        #expect(await model.send("look", photos: [Self.photo]) == nil)
+        mac.send(event: .queueChanged([item("q1", "look", images: 1)]))
+        await eventually("queue") { model.queue.count == 1 }
+        let pulled = await model.pullBack("q1")
+        #expect(pulled?.text == "look")
+        #expect(pulled?.photos == [Self.photo])
+    }
+
+    @Test func pullBackKeepsTheMessageWhenTheConfirmGetsNoAnswer() async throws {
+        let (mac, model) = try await open(version: 3, queue: nil) { request in
+            switch request {
+            case .sendImages: .reply(.queued(itemID: "q1"))
+            case .takeQueued: .reply(.takenMessage(itemID: "q1", text: "look", imageCount: 0))
+            case .confirmTaken: .reply(.unknown)
+            default: .reply(.ok)
+            }
+        }
+        defer { mac.stop() }
+        mac.send(event: .queueChanged([item("q1", "look")]))
+        await eventually("queue") { model.queue.count == 1 }
+        let pulled = await model.pullBack("q1")
+        #expect(pulled?.text == "look")
+    }
+
+    @Test func pullBackOverTheBoxLimitRefusesAndTakesNothing() async throws {
+        let (mac, model) = try await open(version: 3, queue: nil) { request in
+            if case .sendImages = request { .reply(.queued(itemID: "q1")) } else { .reply(.ok) }
+        }
+        defer { mac.stop() }
+        #expect(await model.send("look", photos: [Self.photo, Self.photo]) == nil)
+        mac.send(event: .queueChanged([item("q1", "look", images: 2)]))
+        await eventually("queue") { model.queue.count == 1 }
+        #expect(await model.pullBack("q1", currentPhotos: 7) == nil)
+        #expect(model.lastError == "Up to 8 images per message.")
+        #expect(!mac.received.contains { if case .takeQueued = $0.request { true } else { false } })
+        #expect(model.queue.count == 1)
+    }
+
+    @Test func reopeningTheSameChatKeepsKeptPhotos() async throws {
+        let (mac, model) = try await open(version: 3, queue: nil) { request in
+            if case .sendImages = request { .reply(.queued(itemID: "q1")) } else { .reply(.ok) }
+        }
+        defer { mac.stop() }
+        #expect(await model.send("look", photos: [Self.photo]) == nil)
+        mac.send(event: .queueChanged([item("q1", "look", images: 1)]))
+        await eventually("queue") { model.queue.count == 1 }
+        let snap = snapshot(queue: [item("q1", "look", images: 1)])
+        mac.answer = { message in
+            if case .attach = message.request { return .reply(.snapshot(snap)) }
+            if case .takeQueued = message.request { return .reply(.takenMessage(itemID: "q1", text: "look", imageCount: 1)) }
+            return .reply(.ok)
+        }
+        await model.open(chatID)
+        let pulled = await model.pullBack("q1")
+        #expect(pulled?.photos == [Self.photo])
+    }
+
     @Test func pullBackForeignImagesRefusesLocally() async throws {
         let (mac, model) = try await open(version: 3, queue: [item("x", "pic", images: 2)])
         defer { mac.stop() }

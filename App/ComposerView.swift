@@ -171,7 +171,7 @@ struct ComposerView: View {
 
     /// Takes a queued message back into the box: its text after what is already typed, and its photos.
     private func pullBack(_ id: String) async {
-        guard let pulled = await chat.pullBack(id) else { return }
+        guard let pulled = await chat.pullBack(id, currentPhotos: photos.count) else { return }
         text = text.isEmpty ? pulled.text : text + "\n" + pulled.text
         photos += pulled.photos
     }
