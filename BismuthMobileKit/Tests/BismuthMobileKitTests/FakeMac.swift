@@ -13,6 +13,8 @@ final class FakeMac: @unchecked Sendable {
     var commands: [RemoteCommandInfo] = []
     /// When set, the handshake is answered with `.versionMismatch(updatePhone:)`.
     var versionGap: Bool? { get { lock.withLock { _versionGap } } set { lock.withLock { _versionGap = newValue } } }
+    /// The protocol version the greeting reports; 2 unless a test says otherwise.
+    var helloVersion: Int { get { lock.withLock { _helloVersion } } set { lock.withLock { _helloVersion = newValue } } }
     /// Answers every request after the handshake.
     var answer: @Sendable (ClientMessage) -> Answer {
         get { lock.withLock { _answer } }
@@ -32,6 +34,7 @@ final class FakeMac: @unchecked Sendable {
     private var peers: [Peer] = []
     private var _received: [ClientMessage] = []
     private var _versionGap: Bool?
+    private var _helloVersion = 2
     private var _answer: @Sendable (ClientMessage) -> Answer = { _ in .reply(.ok) }
     private(set) var port: UInt16 = 0
 
@@ -129,7 +132,7 @@ final class FakeMac: @unchecked Sendable {
         case .helloPhone(_, let key, _, _):
             if key == self.key {
                 peer.greeted = true
-                write(.reply(id: message.id, .helloPhone(version: 2, appVersion: "1.0", macName: macName, commands: commands)), to: peer)
+                write(.reply(id: message.id, .helloPhone(version: helloVersion, appVersion: "1.0", macName: macName, commands: commands)), to: peer)
             } else {
                 write(.reply(id: message.id, .refused("This phone isn't paired.")), to: peer, thenClose: true)
             }

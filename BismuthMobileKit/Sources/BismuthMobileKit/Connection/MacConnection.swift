@@ -41,6 +41,8 @@ public final class MacConnection {
     public private(set) var state: ConnectionState
     /// The Mac's slash commands from its greeting; empty until the first connect after pairing.
     public private(set) var commands: [RemoteCommandInfo] = []
+    /// The protocol version agreed with the Mac on the current connection (2 until a greeting says otherwise).
+    public private(set) var negotiatedVersion = 2
 
     /// Events the Mac pushes. Unknown events are dropped. After a reconnect `.fellBehind` is yielded once: the
     /// caller should re-attach and replace what it shows from the fresh snapshot.
@@ -148,6 +150,9 @@ public final class MacConnection {
         }
         switch reply {
         case .paired(let deviceID, let key, let macName):
+            if case .success(let version) = RemoteProtocol.negotiate(phone: RemoteProtocol.phoneVersions, mac: invite.minVersion...invite.maxVersion) {
+                negotiatedVersion = version
+            }
             do {
                 try credentials.save(PhoneCredentials(deviceID: deviceID, key: key, macName: macName, invite: invite))
             } catch {
@@ -208,8 +213,9 @@ public final class MacConnection {
                         minVersion: RemoteProtocol.phoneVersions.lowerBound,
                         maxVersion: RemoteProtocol.phoneVersions.upperBound))
                     switch reply {
-                    case .helloPhone(_, _, let macName, let commands):
+                    case .helloPhone(let version, _, let macName, let commands):
                         guard !Task.isCancelled else { close(session); return }
+                        negotiatedVersion = version
                         establish(session, macName: macName, commands: commands)
                         return
                     case .refused:
