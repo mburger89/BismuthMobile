@@ -149,4 +149,20 @@ struct QueueModelTests {
         #expect(await model.pullBack("q1") == nil)
         #expect(model.lastError == "Has pictures — edit it on the Mac")
     }
+
+    @Test func openingAnotherChatClearsQueue() async throws {
+        let (mac, model) = try await open(version: 3, queue: [item("a", "first")])
+        defer { mac.stop() }
+        #expect(model.queue.count == 1)
+        let other = UUID()
+        var changed = snapshot(queue: nil)
+        changed.chatID = other
+        let snap = changed
+        mac.answer = { message in
+            if case .attach = message.request { return .reply(.snapshot(snap)) }
+            return .reply(.ok)
+        }
+        await model.open(other)
+        #expect(model.queue.isEmpty)
+    }
 }

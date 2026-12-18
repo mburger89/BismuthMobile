@@ -56,7 +56,8 @@ public final class ChatModel {
         if connection.state == .notPaired { cache?.clear() }
         chatID = id
         lastError = nil
-        if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = ""; setQueue([]) }
+        setQueue([])
+        if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
         wantsNewChat = id == nil
         do {
