@@ -21,7 +21,8 @@ struct ChatView: View {
         ComposerArrangement {
             transcript
         } composer: {
-            ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands)
+            ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands,
+                         onModelTap: { app.showModels = true })
         }
         .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
         .navigationBarTitleDisplayMode(.inline)

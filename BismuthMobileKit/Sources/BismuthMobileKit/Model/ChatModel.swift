@@ -21,6 +21,8 @@ public final class ChatModel {
     public private(set) var queue: [RemoteQueueItem] = []
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
     public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
+    /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
+    public var status: ChatStatus { ChatStatus(flags: flags, fallbackModelName: modelName) }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
     public var compactingRow: CompactingRow? {
         flags.compacting ? CompactingRow(progress: flags.compactionProgress) : nil
@@ -62,7 +64,7 @@ public final class ChatModel {
         let otherChat = id == nil || id != chatID
         chatID = id
         lastError = nil
-        if otherChat { setQueue([]) }
+        if otherChat { setQueue([]); flags = RemoteFlags() }
         if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
         wantsNewChat = id == nil
@@ -153,6 +155,7 @@ public final class ChatModel {
         case .flagsChanged(let new):
             let finished = flags.generating && !new.generating
             flags = new
+            if let name = new.modelName, name != modelName { modelName = name }
             if finished { saveToCache() }
         case .loadChanged(let line): loadLine = line
         case .queueChanged(let items): setQueue(items)
