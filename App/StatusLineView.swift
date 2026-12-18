@@ -22,10 +22,14 @@ struct StatusLineView: View {
                 }
                 .buttonStyle(.plain)
                 .layoutPriority(0)
-                if let context = status.contextText, let percent = status.contextPercent {
+                if let context = status.contextBarText, let percent = status.contextPercent {
                     separator
-                    Text(context).foregroundStyle(contextColor).lineLimit(1).fixedSize()
-                        .layoutPriority(1)
+                    HStack(spacing: 0) {
+                        Text("Ctx ")
+                        Text(context).foregroundStyle(contextColor)
+                    }
+                    .lineLimit(1).fixedSize()
+                    .layoutPriority(1)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Context \(percent)%")
                 }
@@ -43,5 +47,6 @@ struct StatusLineView: View {
 
     private var separator: some View {
         Text(ChatStatus.separator).lineLimit(1).fixedSize().layoutPriority(1)
+            .accessibilityHidden(true)
     }
 }

@@ -64,7 +64,7 @@ public final class ChatModel {
         let otherChat = id == nil || id != chatID
         chatID = id
         lastError = nil
-        if otherChat { setQueue([]) }
+        if otherChat { setQueue([]); flags = RemoteFlags() }
         if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
         wantsNewChat = id == nil

@@ -77,4 +77,21 @@ struct StatusModelTests {
         #expect(model.status.isMeasured == false)
         #expect(model.status.modelName == "Old")
     }
+
+    @Test func openingAnotherChatDropsThePreviousFigures() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac, snapshot(flags: RemoteFlags(modelName: "M", contextPercent: 42, tokensPerSecond: 38)))
+        #expect(model.status.isMeasured)
+        // The Mac does not send a snapshot for the second chat.
+        mac.answer = { message in
+            switch message.request {
+            case .attach: .reply(.refused("not now"))
+            default: .reply(.ok)
+            }
+        }
+        await model.open(UUID())
+        #expect(model.status.isMeasured == false)
+        #expect(model.status.modelName == "M")
+    }
 }
