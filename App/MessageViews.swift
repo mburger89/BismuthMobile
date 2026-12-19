@@ -3,6 +3,7 @@ import SwiftUI
 
 /// One block of the transcript.
 struct BlockView: View {
+    @Environment(AppState.self) private var app
     let block: RemoteBlock
     let canAct: Bool
     /// Called with the block's id and text when the user picks Edit on their own message.
@@ -37,14 +38,35 @@ struct BlockView: View {
             } label: {
                 Label("Thinking", systemImage: "brain").font(.subheadline).foregroundStyle(.secondary)
             }
-        case .notice(_, let kind, let text):
-            Text(text).font(.footnote).foregroundStyle(kind == .error ? .red : .secondary)
+        case .notice(let id, let kind, let text):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text).font(.footnote).foregroundStyle(kind == .error ? .red : .secondary)
+                if id == app.chat.pausedNoticeID { PauseButtons() }
+            }
         case .tool(let id, let record):
             ToolCardView(blockID: id, record: record, resultClipped: block.resultClipped, canAct: canAct)
         case .compaction(_, let record):
             Label("Earlier steps summarised (\(record.coveredSteps))", systemImage: "arrow.triangle.merge")
                 .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Continue and Stop under the notice of a reply the Mac paused for repeating itself.
+struct PauseButtons: View {
+    @Environment(AppState.self) private var app
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { buttons }
+            VStack(alignment: .leading) { buttons }
+        }
+        .buttonStyle(.bordered)
+        .disabled(!app.chat.canAnswerPause)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Continue") { Task { await app.chat.continueReply() } }
+        Button("Stop", role: .destructive) { Task { await app.chat.stop() } }
     }
 }
 
