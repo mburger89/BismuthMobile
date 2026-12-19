@@ -21,9 +21,9 @@ public final class ChatModel {
     public private(set) var queue: [RemoteQueueItem] = []
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
     public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
-    /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
     /// The notice block the Continue and Stop buttons go under; non-nil exactly while the Mac has the reply paused.
     public var pausedNoticeID: String? { flags.pausedNoticeID }
+    /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
     public var status: ChatStatus { ChatStatus(flags: flags, fallbackModelName: modelName) }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
     public var compactingRow: CompactingRow? {

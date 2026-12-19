@@ -41,7 +41,7 @@ struct BlockView: View {
         case .notice(let id, let kind, let text):
             VStack(alignment: .leading, spacing: 8) {
                 Text(text).font(.footnote).foregroundStyle(kind == .error ? .red : .secondary)
-                if id == app.chat.pausedNoticeID { PauseButtons() }
+                if id == app.chat.pausedNoticeID { PauseButtons(canAct: canAct) }
             }
         case .tool(let id, let record):
             ToolCardView(blockID: id, record: record, resultClipped: block.resultClipped, canAct: canAct)
@@ -55,6 +55,7 @@ struct BlockView: View {
 /// Continue and Stop under the notice of a reply the Mac paused for repeating itself.
 struct PauseButtons: View {
     @Environment(AppState.self) private var app
+    let canAct: Bool
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -62,7 +63,7 @@ struct PauseButtons: View {
             VStack(alignment: .leading) { buttons }
         }
         .buttonStyle(.bordered)
-        .disabled(app.chat.isReadOnly)
+        .disabled(!canAct)
     }
 
     @ViewBuilder private var buttons: some View {

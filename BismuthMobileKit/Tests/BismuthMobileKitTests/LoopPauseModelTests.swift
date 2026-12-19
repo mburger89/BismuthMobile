@@ -57,6 +57,14 @@ struct LoopPauseModelTests {
         #expect(mac.received.contains { if case .continueReply = $0.request { true } else { false } })
     }
 
+    @Test func stopWhilePausedSendsStop() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac, snapshot(flags: RemoteFlags(pausedNoticeID: "n7")))
+        await model.stop()
+        #expect(mac.received.contains { if case .stop = $0.request { true } else { false } })
+    }
+
     @Test func switchingChatClearsThePause() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }
