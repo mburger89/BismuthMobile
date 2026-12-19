@@ -54,6 +54,8 @@ public final class ChatModel {
     @ObservationIgnored private var wantsNewChat = false
     /// Photos of the messages this phone queued, by queue item id, until the id leaves the queue.
     @ObservationIgnored private var keptPhotos: [String: [Data]] = [:]
+    /// Bumped each time the connection comes back, so a picture row whose fetch failed asks again once.
+    public private(set) var pictureRetry = 0
     static let pictureCacheLimit = 20
     /// Fetched pictures, least recently used first.
     @ObservationIgnored private var pictureCache: [(id: String, data: Data)] = []
@@ -180,6 +182,7 @@ public final class ChatModel {
             onChatSwitched?(id)
             await open(id)
         case .fellBehind:
+            pictureRetry += 1
             if chatID != nil { isReadOnly = true }
             await reattach()
         case .approvalNeeded, .unknown: break
@@ -288,13 +291,16 @@ public final class ChatModel {
         let epoch = pictureEpoch
         let connection = connection
         let fetch = Task { @MainActor [weak self] () -> Data? in
-            let data: Data?
-            do {
-                if case .picture(_, let jpeg) = try await connection.request(.toolPicture(blockID: blockID)) { data = jpeg } else { data = nil }
-            } catch {
-                data = nil
+            guard let self else { return nil }
+            var data: Data?
+            // Re-check the version here: a reconnect to an older Mac may have landed since the caller's check.
+            if self.supportsToolPictures {
+                do {
+                    if case .picture(_, let jpeg) = try await connection.request(.toolPicture(blockID: blockID)) { data = jpeg }
+                } catch {
+                    data = nil
+                }
             }
-            guard let self else { return data }
             if epoch == self.pictureEpoch {
                 self.pictureFetches[blockID] = nil
                 if let data { self.remember(data, for: blockID) }

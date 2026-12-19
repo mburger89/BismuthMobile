@@ -26,6 +26,7 @@ struct ToolPictureModelTests {
     }
 
     /// A model attached to a fake Mac of the given protocol version that answers pictures with `pictureReply`.
+
     func opened(_ mac: FakeMac, version: Int = 4, blocks: [RemoteBlock] = [],
                 pictureReply: @escaping @Sendable (String) -> RemoteReply = { .picture(blockID: $0, jpeg: Data($0.utf8)) }) async -> ChatModel {
         mac.helloVersion = version
@@ -148,5 +149,65 @@ struct ToolPictureModelTests {
         await eventually("hidden") {
             if case .tool(_, let record) = model.blocks.first?.block { record.pictureHidden == true } else { false }
         }
+    }
+
+    /// Drops the Mac's connection and waits for the phone to connect again, now reporting `version`.
+    func reconnect(_ mac: FakeMac, _ model: ChatModel, version: Int) async {
+        let before = model.pictureRetry
+        mac.helloVersion = version
+        mac.dropAll()
+        await eventually("reconnect") { model.pictureRetry > before }
+    }
+
+    @Test func downgradeAfterReconnectSendsNothing() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac)
+        #expect(await model.picture("b1") != nil)
+        await reconnect(mac, model, version: 3)
+        #expect(!model.supportsToolPictures)
+        #expect(await model.picture("b2") == nil)
+        await model.setPictureHidden("b2", hidden: true)
+        #expect(pictureRequests(mac) == ["b1"])
+        #expect(!mac.received.contains { if case .setPictureHidden = $0.request { true } else { false } })
+    }
+
+    @Test func failedFetchIsAskedAgainAfterReconnect() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac)
+        mac.answer = { message in
+            if case .toolPicture = message.request { .hold } else { .reply(.ok) }
+        }
+        let fetch = Task { await model.picture("b1") }
+        await eventually("request") { pictureRequests(mac).count == 1 }
+        mac.dropAll()
+        #expect(await fetch.value == nil, "a transport error gives nil")
+        mac.answer = { message in
+            if case .toolPicture(let id) = message.request { .reply(.picture(blockID: id, jpeg: Data(id.utf8))) } else { .reply(.ok) }
+        }
+        await eventually("reconnect") { model.pictureRetry > 0 }
+        #expect(await model.picture("b1") == Data("b1".utf8), "nothing was cached by the failure")
+        #expect(pictureRequests(mac).count == 2)
+    }
+
+    @Test func fetchFinishingAfterChatChangeIsNotCached() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac)
+        mac.answer = { message in
+            if case .toolPicture = message.request { .hold } else { .reply(.ok) }
+        }
+        let fetch = Task { await model.picture("b1") }
+        await eventually("request") { pictureRequests(mac).count == 1 }
+        let held = mac.received.last { if case .toolPicture = $0.request { true } else { false } }!.id
+        await model.open(UUID())
+        mac.reply(to: held, .picture(blockID: "b1", jpeg: Data("old".utf8)))
+        _ = await fetch.value
+        mac.answer = { message in
+            if case .toolPicture(let id) = message.request { .reply(.picture(blockID: id, jpeg: Data(id.utf8))) } else { .reply(.ok) }
+        }
+        #expect(await model.picture("b1") == Data("b1".utf8), "the late reply was dropped, not cached")
+        #expect(pictureRequests(mac).count == 2)
     }
 }

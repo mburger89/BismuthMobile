@@ -216,7 +216,7 @@ struct ToolPictureRow: View {
                 Button("Hide") { Task { await app.chat.setPictureHidden(blockID, hidden: true) } }
                     .font(.footnote).disabled(!canAct)
             }
-            .task(id: blockID) {
+            .task(id: "\(blockID)/\(app.chat.pictureRetry)") {
                 guard image == nil, let data = await app.chat.picture(blockID) else { return }
                 image = await UIImage(data: data)?.byPreparingForDisplay()
             }
