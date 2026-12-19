@@ -22,6 +22,8 @@ public final class ChatModel {
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
     public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
     /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
+    /// The notice block the Continue and Stop buttons go under; non-nil exactly while the Mac has the reply paused.
+    public var pausedNoticeID: String? { flags.pausedNoticeID }
     public var status: ChatStatus { ChatStatus(flags: flags, fallbackModelName: modelName) }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
     public var compactingRow: CompactingRow? {
@@ -263,6 +265,8 @@ public final class ChatModel {
     }
 
     public func stop() async { await command(.stop) }
+    /// Resumes a reply the Mac paused for repeating itself. Only send while `pausedNoticeID` is set: an older Mac can't read it.
+    public func continueReply() async { await command(.continueReply) }
     public func rerun() async { await command(.rerun) }
     public func edit(_ blockID: String, _ text: String) async { await command(.edit(blockID: blockID, text: text)) }
     public func approve(_ blockID: String, always: Bool) async { await command(.approve(blockID: blockID, always: always)) }
