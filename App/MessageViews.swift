@@ -145,6 +145,9 @@ struct ToolCardView: View {
                 if let reason = record.askReason { Text(reason).font(.callout) }
                 approvalButtons
             }
+            if record.snapshotFile != nil && app.chat.supportsToolPictures {
+                ToolPictureRow(blockID: blockID, hidden: record.pictureHidden == true, canAct: canAct)
+            }
             if let result = record.result, !result.isEmpty {
                 DisclosureGroup("Result") {
                     Text(result + (resultClipped ? "\n…" : "")).font(.system(.caption, design: .monospaced))
@@ -183,6 +186,40 @@ struct ToolCardView: View {
         case .blocked: Label("Blocked", systemImage: "nosign").font(.caption).foregroundStyle(.red)
         case .stopped: Label("Stopped", systemImage: "stop.circle.fill").font(.caption).foregroundStyle(.secondary)
         case .notRun: Label("Not run", systemImage: "minus.circle").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A tool step's picture: fetched on demand from the Mac, decoded off the main thread, with Hide and Show.
+struct ToolPictureRow: View {
+    @Environment(AppState.self) private var app
+    let blockID: String
+    let hidden: Bool
+    let canAct: Bool
+    @State private var image: UIImage?
+
+    var body: some View {
+        if hidden {
+            HStack(spacing: 4) {
+                Text("Image hidden ·").font(.footnote).foregroundStyle(.secondary)
+                Button("Show") { Task { await app.chat.setPictureHidden(blockID, hidden: false) } }
+                    .font(.footnote).disabled(!canAct)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxHeight: 240).clipShape(.rect(cornerRadius: 8))
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(Color(.secondarySystemFill)).frame(height: 120)
+                }
+                Button("Hide") { Task { await app.chat.setPictureHidden(blockID, hidden: true) } }
+                    .font(.footnote).disabled(!canAct)
+            }
+            .task(id: "\(blockID)/\(app.chat.pictureRetry)") {
+                guard image == nil, let data = await app.chat.picture(blockID) else { return }
+                image = await UIImage(data: data)?.byPreparingForDisplay()
+            }
         }
     }
 }
