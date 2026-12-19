@@ -65,6 +65,16 @@ struct LoopPauseModelTests {
         #expect(mac.received.contains { if case .stop = $0.request { true } else { false } })
     }
 
+    @Test func pauseButtonsEnabledWhileGenerating() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        let model = await opened(mac, snapshot(flags: RemoteFlags(generating: true, pausedNoticeID: "n1")))
+        #expect(model.flags.generating)
+        #expect(!model.isReadOnly)
+        #expect(model.pausedNoticeID == "n1")
+        #expect(model.canAnswerPause)
+    }
+
     @Test func switchingChatClearsThePause() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }
