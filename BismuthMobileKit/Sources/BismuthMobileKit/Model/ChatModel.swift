@@ -21,6 +21,9 @@ public final class ChatModel {
     public private(set) var queue: [RemoteQueueItem] = []
     /// True when the Mac speaks protocol 3 or later, so it queues messages sent during a reply.
     public var supportsQueue: Bool { connection.negotiatedVersion >= 3 }
+    /// True when the Mac speaks protocol 4 or later, so it serves tool pictures. An older Mac can't decode the picture
+    /// requests, so none is ever sent to it.
+    public var supportsToolPictures: Bool { connection.negotiatedVersion >= 4 }
     /// The notice block the Continue and Stop buttons go under; non-nil exactly while the Mac has the reply paused.
     public var pausedNoticeID: String? { flags.pausedNoticeID }
     /// Continue and Stop work while the reply is paused. A paused reply still counts as generating, so only read-only blocks them.
@@ -51,6 +54,12 @@ public final class ChatModel {
     @ObservationIgnored private var wantsNewChat = false
     /// Photos of the messages this phone queued, by queue item id, until the id leaves the queue.
     @ObservationIgnored private var keptPhotos: [String: [Data]] = [:]
+    static let pictureCacheLimit = 20
+    /// Fetched pictures, least recently used first.
+    @ObservationIgnored private var pictureCache: [(id: String, data: Data)] = []
+    @ObservationIgnored private var pictureFetches: [String: Task<Data?, Never>] = [:]
+    /// Bumped when the open chat changes, so a fetch that finishes afterwards is not cached.
+    @ObservationIgnored private var pictureEpoch = 0
     static let hasPictures = "Has pictures — edit it on the Mac"
 
     public init(connection: MacConnection, cache: OfflineCache? = nil) {
@@ -68,7 +77,7 @@ public final class ChatModel {
         let otherChat = id == nil || id != chatID
         chatID = id
         lastError = nil
-        if otherChat { setQueue([]); flags = RemoteFlags() }
+        if otherChat { setQueue([]); flags = RemoteFlags(); clearPictures() }
         if let id { showCache(id) } else { blocks = []; card = TaskCard(); flags = RemoteFlags(); title = "" }
         isReadOnly = true
         wantsNewChat = id == nil
@@ -264,6 +273,55 @@ public final class ChatModel {
             lastError = error.localizedDescription
             return nil
         }
+    }
+
+    /// The tool picture's JPEG, from memory or the Mac (one request per block at a time). Nil when the Mac is too old,
+    /// refuses, or is out of reach. Refusals are not cached.
+    public func picture(_ blockID: String) async -> Data? {
+        guard supportsToolPictures else { return nil }
+        if let index = pictureCache.firstIndex(where: { $0.id == blockID }) {
+            let entry = pictureCache.remove(at: index)
+            pictureCache.append(entry)
+            return entry.data
+        }
+        if let running = pictureFetches[blockID] { return await running.value }
+        let epoch = pictureEpoch
+        let connection = connection
+        let fetch = Task { @MainActor [weak self] () -> Data? in
+            let data: Data?
+            do {
+                if case .picture(_, let jpeg) = try await connection.request(.toolPicture(blockID: blockID)) { data = jpeg } else { data = nil }
+            } catch {
+                data = nil
+            }
+            guard let self else { return data }
+            if epoch == self.pictureEpoch {
+                self.pictureFetches[blockID] = nil
+                if let data { self.remember(data, for: blockID) }
+            }
+            return data
+        }
+        pictureFetches[blockID] = fetch
+        return await fetch.value
+    }
+
+    /// Hides or shows a tool step's picture on every screen. The Mac answers with the changed block; a refusal sets `lastError`.
+    public func setPictureHidden(_ blockID: String, hidden: Bool) async {
+        guard supportsToolPictures else { return }
+        await command(.setPictureHidden(blockID: blockID, hidden: hidden))
+    }
+
+    private func remember(_ data: Data, for blockID: String) {
+        pictureCache.removeAll { $0.id == blockID }
+        pictureCache.append((blockID, data))
+        if pictureCache.count > Self.pictureCacheLimit { pictureCache.removeFirst(pictureCache.count - Self.pictureCacheLimit) }
+    }
+
+    private func clearPictures() {
+        pictureEpoch += 1
+        pictureCache = []
+        for fetch in pictureFetches.values { fetch.cancel() }
+        pictureFetches = [:]
     }
 
     public func stop() async { await command(.stop) }
