@@ -13,34 +13,34 @@ import Testing
 
     @Test func theCommandIsShownAsItIsAndTheRestAsJSON() {
         let shown = text(["command": .string("ls -la"), "timeout": .number(5)])
-        #expect(shown.pieces.map(\.isRest) == [false, true])
-        #expect(shown.pieces.first?.text == "ls -la")
-        #expect(shown.pieces.last?.text == "{\n  \"timeout\" : 5\n}")
+        #expect(shown.pieces().map(\.isRest) == [false, true])
+        #expect(shown.pieces().first?.text == "ls -la")
+        #expect(shown.pieces().last?.text == "{\n  \"timeout\" : 5\n}")
         #expect(shown.title == "run shell")
         #expect(shown.omission == nil && shown.warnings.isEmpty)
     }
 
     @Test func aCallWithoutArgumentsShowsNone() {
-        #expect(text([:]).pieces.isEmpty)
+        #expect(text([:]).pieces().isEmpty)
     }
 
     /// The whole command is in `pieces`, however long, in pieces small enough to draw.
     @Test func allOfALongCommandIsThere() {
         let command = (1...5_000).map { "echo \($0)" }.joined(separator: "\n")
         let shown = text(["command": .string(command)])
-        #expect(joined(shown.pieces) == command)
-        #expect(shown.pieces.allSatisfy { $0.text.count <= 1_000 && $0.text.split(separator: "\n").count <= 20 })
-        #expect(Set(shown.pieces.map(\.id)).count == shown.pieces.count)
+        #expect(joined(shown.pieces()) == command)
+        #expect(shown.pieces().allSatisfy { $0.text.count <= 1_000 && $0.text.split(separator: "\n").count <= 20 })
+        #expect(Set(shown.pieces().map(\.id)).count == shown.pieces().count)
     }
 
     /// A line longer than a piece goes on in the next one, without splitting a spelling.
     @Test func aVeryLongLineKeepsEverything() {
         let command = String(repeating: "a", count: 997) + "\u{202E}" + String(repeating: "b", count: 5_000)
         let shown = text(["command": .string(command)])
-        #expect(shown.pieces.count > 1)
+        #expect(shown.pieces().count > 1)
         let whole = String(repeating: "a", count: 997) + "\\u{202E}" + String(repeating: "b", count: 5_000)
-        #expect(shown.pieces.map(\.text).joined() == whole)
-        #expect(shown.pieces.contains { $0.text.hasPrefix("\\u{202E}") })
+        #expect(shown.pieces().map(\.text).joined() == whole)
+        #expect(shown.pieces().contains { $0.text.hasPrefix("\\u{202E}") })
     }
 
     @Test func onceAnsweredSixLinesAndTheNumberLeftOut() {
@@ -76,7 +76,7 @@ import Testing
 
     @Test func hiddenCharactersAreSpelledOutAndWarnedOf() {
         let shown = text(["command": .string("cat a\u{202E}txt.sh")], reason: "Runs\u{200B} it.")
-        #expect(joined(shown.pieces) == "cat a\\u{202E}txt.sh")
+        #expect(joined(shown.pieces()) == "cat a\\u{202E}txt.sh")
         #expect(shown.reason == "Runs\\u{200B} it.")
         #expect(shown.warnings == [ToolCallText.spelledWarning])
     }
@@ -84,15 +84,15 @@ import Testing
     @Test func aHiddenCharacterInTheReasonOrTheNameAloneWarns() {
         #expect(text(["command": .string("ls")], reason: "a\u{200B}").warnings == [ToolCallText.spelledWarning])
         let named = text([:], name: "my_tool\u{202E}")
-        #expect(named.title == "my tool\\u{202E}")
+        #expect(named.title == "\u{201C}my_tool\\u{202E}\u{201D}")
         #expect(named.warnings == [ToolCallText.spelledWarning])
     }
 
     @Test func anMCPCallShowsEveryArgumentAsJSONAndSpellsItsTitle() {
         let origin = ToolOrigin(server: "files\u{200B}", tool: "run", outsideContent: true, unsandboxed: false)
         let shown = text(["command": .string("a\u{202E}b")], name: "mcp__x__y", origin: origin)
-        #expect(shown.title == "files\\u{200B} \u{00B7} run a\\u{202E}b")
-        #expect(joined(shown.pieces) == "{\n  \"command\" : \"a\\u{202E}b\"\n}")
+        #expect(shown.title == "\u{201C}files\\u{200B}\u{201D} \u{00B7} \u{201C}run\u{201D}")
+        #expect(joined(shown.pieces()) == "{\n  \"command\" : \"a\\u{202E}b\"\n}")
         #expect(shown.warnings == [ToolCallText.spelledWarning])
     }
 
@@ -110,7 +110,7 @@ import Testing
 
     @Test func longRunsOfBlanksAreMarked() {
         let shown = text(["command": .string("echo" + String(repeating: " ", count: 500) + "; rm x")])
-        #expect(joined(shown.pieces) == "echo\u{27E8}500 spaces\u{27E9}; rm x")
+        #expect(joined(shown.pieces()) == "echo\u{27E8}500 spaces\u{27E9}; rm x")
     }
 
     /// The words beside the buttons count every line of what is shown, as the Mac's do.
@@ -126,5 +126,87 @@ import Testing
         #expect(!ToolCallText.startsAbove(arguments: 500, buttons: 50, viewport: 600))
         #expect(ToolCallText.startsAbove(arguments: 520, buttons: 50, viewport: 600))
         #expect(!ToolCallText.startsAbove(arguments: 520, buttons: 50, viewport: 0))
+    }
+
+    func record(_ name: String, _ arguments: [String: JSONValue], status: ToolStatus = .done, reason: String? = nil,
+                origin: ToolOrigin? = nil) -> ToolBlockRecord {
+        ToolBlockRecord(call: ToolCall(id: "1", name: name, arguments: arguments), status: status, askReason: reason,
+                        origin: origin)
+    }
+
+    let files = ToolOrigin(server: "files", tool: "write", outsideContent: false, unsandboxed: false)
+
+    /// JSON escapes these before the card sees them: the warning is for what came, not for the JSON.
+    @Test(arguments: ["a\u{1B}b", "a\u{0}b", "a\rb"])
+    func aCharacterTheJSONEscapesIsStillWarnedOf(value: String) {
+        #expect(text(["body": .string(value)], origin: files).warnings == [ToolCallText.spelledWarning])
+        let deep = text(["deep": .array([.object([value: .bool(true)])])], origin: files)
+        #expect(deep.warnings == [ToolCallText.spelledWarning])
+        #expect(text(["command": .string("ls"), "extra": .string(value)]).warnings == [ToolCallText.spelledWarning])
+    }
+
+    @Test func ordinaryLineBreaksInAnArgumentAreNotWarnedOf() {
+        #expect(text(["body": .string("a\r\nb\tc")], origin: files).warnings.isEmpty)
+    }
+
+    /// A name cannot close its quotes and go on in the app's words.
+    @Test func namesAreQuotedAsTheMacQuotesThem() {
+        let origin = ToolOrigin(server: "a\u{201D} b", tool: "read", outsideContent: false, unsandboxed: false)
+        #expect(text([:], origin: origin).title == "\u{201C}a\\u{201D} b\u{201D} \u{00B7} \u{201C}read\u{201D}")
+        #expect(text([:], name: "Starts above").title == "\u{201C}Starts above\u{201D}")
+        #expect(text(["command": .string("ls")]).title == "run shell")
+    }
+
+    @Test func aLongNameIsCutInTheTitleAndShownInFullUnderIt() {
+        let long = String(repeating: "n", count: 90)
+        let shown = text([:], name: long)
+        #expect(shown.title == "\u{201C}" + String(repeating: "n", count: 39) + "\u{2026}\u{201D}")
+        #expect(shown.longNames == "\u{201C}\(long)\u{201D}\nName: 90 characters")
+        #expect(text([:]).longNames == nil)
+    }
+
+    /// The waiting card asks as the Mac does; the answered one also says what it was about, quoted.
+    @Test func theArgumentSummaryIsOnlyOnAnAnsweredCallAndQuoted() {
+        let answered = ToolCallText(record("x", ["path": .string("a.txt")], origin: files))
+        #expect(answered.title == "\u{201C}files\u{201D} \u{00B7} \u{201C}write\u{201D} \u{201C}a.txt\u{201D}")
+    }
+
+    @Test func anMCPReasonNamesItsServerFirst() {
+        #expect(text([:], origin: files).reason == "From the \u{201C}files\u{201D} MCP server.")
+        let asked = text([:], reason: "Deletes.", origin: files)
+        #expect(asked.reason == "From the \u{201C}files\u{201D} MCP server. Deletes.")
+    }
+
+    @Test func aServerOutsideTheSandboxIsTagged() {
+        let origin = ToolOrigin(server: "s", tool: "t", outsideContent: false, unsandboxed: true)
+        #expect(text([:], origin: origin).unsandboxed)
+        #expect(!text([:], origin: files).unsandboxed)
+        #expect(!text([:]).unsandboxed)
+    }
+
+    @Test func onlyThePiecesThatGoOnWithALineAreMarked() {
+        let command = "a\n" + String(repeating: "x", count: 2_500) + "\nb"
+        let pieces = text(["command": .string(command)]).pieces()
+        #expect(pieces.map(\.continuesLine) == [false, false, true, true])
+        #expect(pieces.map(\.text).first == "a")
+    }
+
+    @MainActor @Test func aCallIsBuiltOnceAndItsPiecesOnlyWhenAskedFor() {
+        let cache = ToolCallTextCache()
+        var call = record("run_shell", ["command": .string("ls")])
+        for _ in 1...3 { _ = cache.text("t1", call) }
+        #expect(cache.builds == 1)
+        #expect(cache.pieceBuilds == 0)
+        for _ in 1...3 { _ = cache.pieces("t1", call) }
+        #expect(cache.builds == 1)
+        #expect(cache.pieceBuilds == 1)
+        call.result = "done"
+        call.status = .failed
+        _ = cache.pieces("t1", call)
+        #expect(cache.builds == 2)
+        #expect(cache.pieceBuilds == 2)
+        cache.clear()
+        _ = cache.text("t1", call)
+        #expect(cache.builds == 3)
     }
 }

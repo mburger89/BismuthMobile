@@ -7,6 +7,7 @@ final class TranscriptState {
     /// The height that can be seen between the bars.
     var viewport = 0.0
     @ObservationIgnored var proxy: ScrollViewProxy?
+    @ObservationIgnored let texts = ToolCallTextCache()
 }
 
 struct ChatView: View {
@@ -40,7 +41,10 @@ struct ChatView: View {
         .sheet(isPresented: $app.showTaskCard) { TaskCardSheet(chat: chat, canEdit: !chat.isReadOnly && !isUnreachable) }
         .sheet(isPresented: $app.showModels) { ModelPickerView() }
         .sheet(item: $editing) { target in EditMessageSheet(chat: chat, target: target) }
-        .onChange(of: chatID) { editing = nil }
+        .onChange(of: chatID) {
+            editing = nil
+            cards.texts.clear()
+        }
         .task(id: chatID) {
             await chat.open(chatID)
             #if DEBUG
@@ -53,10 +57,10 @@ struct ChatView: View {
 
     private var transcript: some View {
         ScrollViewReader { proxy in
+            let waiting = chat.blocks.firstIndex(where: \.block.isAwaitingApproval) ?? chat.blocks.endIndex
             ScrollView {
                 // A waiting call and what follows it are laid out in full: a lazy stack guesses the height of what it
                 // has not drawn, and a long command then opens blank or part way up, away from its buttons.
-                let waiting = chat.blocks.firstIndex(where: \.block.isAwaitingApproval) ?? chat.blocks.endIndex
                 VStack(alignment: .leading, spacing: 14) {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if isUnreachable { ConnectionBanner(lastSeen: lastSeen) }
@@ -75,13 +79,32 @@ struct ChatView: View {
                 .padding(.horizontal)
             }
             .defaultScrollAnchor(.bottom)
+            // What arrives under a waiting call must not push it out from under the reader.
+            .defaultScrollAnchor(chat.blocks.last?.block.isAwaitingApproval == false && waiting < chat.blocks.endIndex
+                                 ? .top : .bottom, for: .sizeChanges)
             .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { cards.viewport = $0 })
             .environment(cards)
             .onAppear { cards.proxy = proxy }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: chat.blocks.count) { withAnimation { proxy.scrollTo("bottom") } }
-            .onChange(of: chat.blocks.last?.block.textLength) { proxy.scrollTo("bottom") }
+            .onChange(of: arrived) { old, new in
+                let added = new.count != old.count
+                guard TranscriptFollow.toBottom(grew: added || new.length != old.length, waiting: new.waiting,
+                                                before: old.waiting) else { return }
+                withAnimation(added ? .default : nil) { proxy.scrollTo("bottom") }
+            }
         }
+    }
+
+    /// What of the transcript decides whether it goes to its end.
+    private struct Arrived: Equatable {
+        let count: Int
+        let length: Int?
+        let waiting: [String]
+    }
+
+    private var arrived: Arrived {
+        Arrived(count: chat.blocks.count, length: chat.blocks.last?.block.textLength,
+                waiting: chat.blocks.filter(\.block.isAwaitingApproval).map(\.block.blockID))
     }
 
     private func rows(_ blocks: ArraySlice<RemoteBlock>) -> some View {

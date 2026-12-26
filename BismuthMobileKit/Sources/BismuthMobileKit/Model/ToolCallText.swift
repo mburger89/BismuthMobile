@@ -10,6 +10,8 @@ public struct ToolCallText: Equatable, Sendable {
         public let text: String
         /// The arguments beside the command or path, as JSON.
         public let isRest: Bool
+        /// Goes on with the last line of the piece before it, which was too long to draw as one.
+        public let continuesLine: Bool
     }
 
     /// What `preview` leaves out.
@@ -35,17 +37,20 @@ public struct ToolCallText: Equatable, Sendable {
     private static let pieceCharacters = 1_000
 
     /// A part of the arguments before it is cut for the screen.
-    private struct Segment {
-        let raw: String
+    private struct Segment: Equatable {
         let shown: String
         let isRest: Bool
     }
 
+    /// Names from a model or a server stand between quotes, so they cannot pass for the app's words.
     public let title: String
+    /// The names in full, where the title had to cut one.
+    public let longNames: String?
+    /// The server runs outside the sandbox.
+    public let unsandboxed: Bool
     public let reason: String?
-    /// All of the arguments.
-    public let pieces: [Piece]
-    /// Their first lines, for an answered call.
+    private let segments: [Segment]
+    /// The first lines of the arguments, for an answered call.
     public let preview: [Piece]
     public let omission: Omission?
     public let warnings: [String]
@@ -64,11 +69,11 @@ public struct ToolCallText: Equatable, Sendable {
 
     public init(_ record: ToolBlockRecord) {
         let call = record.call
-        let rawTitle = record.mcpStepTitle ?? call.name
-        title = record.mcpStepTitle.map { VisibleText.marked($0, oneLine: true) }
-            ?? VisibleText.spelledLine(call.name).replacingOccurrences(of: "_", with: " ")
-        let rawReason = record.askReason ?? ""
-        reason = rawReason.isEmpty ? nil : VisibleText.spelledProse(rawReason)
+        let names = Self.names(record)
+        title = Self.title(record)
+        longNames = Self.full(names)
+        unsandboxed = record.origin?.unsandboxed == true
+        reason = Self.reason(record)
 
         // As the Mac: a built-in call's command or path as it is, everything else as JSON.
         var rest = call.arguments
@@ -78,28 +83,104 @@ public struct ToolCallText: Equatable, Sendable {
                 guard case .string(let value)? = rest[key], !value.isEmpty else { continue }
                 rest[key] = nil
                 let shown = VisibleText.marked(value, doublingBackslashes: true)
-                segments.append(Segment(raw: value, shown: shown, isRest: false))
+                segments.append(Segment(shown: shown, isRest: false))
                 break
             }
         }
         if !rest.isEmpty {
             let json = Self.pretty(rest)
-            segments.append(Segment(raw: json, shown: VisibleText.marked(json), isRest: !segments.isEmpty))
+            segments.append(Segment(shown: VisibleText.marked(json), isRest: !segments.isEmpty))
         }
 
-        pieces = Self.pieces(segments)
+        self.segments = segments
         let lines = segments.reduce(0) { $0 + $1.shown.split(separator: "\n", omittingEmptySubsequences: false).count }
         startsAboveNote = lines > 1 ? "\(lines.formatted()) lines, starts above" : "Starts above"
         (preview, omission) = Self.preview(segments)
 
         var warnings: [String] = []
-        if Self.spelled(rawTitle, as: title) || Self.spelled(rawReason, as: reason ?? "")
-            || segments.contains(where: { Self.spelled($0.raw, as: $0.shown) }) {
+        // As they came: JSON has spelled some of these characters before the card sees them.
+        let named = [call.name, record.origin?.server ?? "", record.origin?.tool ?? ""]
+        let raw = named + Self.strings(.object(call.arguments))
+        let asked = record.askReason ?? ""
+        if raw.contains(where: { Self.spelled($0, as: VisibleText.marked($0)) })
+            || Self.spelled(asked, as: VisibleText.spelledProse(asked)) {
             warnings.append(Self.spelledWarning)
         }
         let drawn = segments.map(\.shown) + [call.name, record.origin?.server ?? "", record.origin?.tool ?? ""]
         if drawn.contains(where: VisibleText.holdsRightToLeft) { warnings.append(Self.rightToLeftWarning) }
         self.warnings = warnings
+    }
+
+    /// Every key and string of the arguments.
+    private static func strings(_ value: JSONValue) -> [String] {
+        switch value {
+        case .string(let string): [string]
+        case .array(let values): values.flatMap(strings)
+        case .object(let object): object.flatMap { [$0.key] + strings($0.value) }
+        case .null, .bool, .number: []
+        }
+    }
+
+    /// The built-in tools the Mac has its own words for.
+    private static let knownTools: Set<String> = [
+        "run_shell", "Bash", "read_file", "Read", "list_directory", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit",
+        "web_open", "web_follow", "web_read", "WebFetch", "web_search", "WebSearch"
+    ]
+    /// The longest name a title shows, as on the Mac.
+    private static let nameLimit = 40
+
+    /// The names a title has to quote: the server and the tool of an MCP call, or a tool the app has no words for.
+    private static func names(_ record: ToolBlockRecord) -> [String] {
+        if let origin = record.origin { return [origin.server, origin.tool] }
+        return knownTools.contains(record.call.name) || record.mcpStepName != nil ? [] : [record.call.name]
+    }
+
+    /// A name, spelled. It cannot close the quotes it is shown between.
+    private static func spelledName(_ name: String) -> String {
+        // By scalar: a combining mark on a quote makes it one character with it, which still closes the quotes.
+        var out = String.UnicodeScalarView()
+        for scalar in VisibleText.marked(name, oneLine: true, doublingBackslashes: true).unicodeScalars {
+            if scalar == "\u{201C}" || scalar == "\u{201D}" {
+                out.append(contentsOf: VisibleText.unicodeForm(scalar).unicodeScalars)
+            } else {
+                out.append(scalar)
+            }
+        }
+        return String(out)
+    }
+
+    private static func quoted(_ name: String) -> String {
+        let spelled = spelledName(name)
+        let short = spelled.count <= nameLimit ? spelled : spelled.prefix(nameLimit - 1) + "\u{2026}"
+        return "\u{201C}\(short)\u{201D}"
+    }
+
+    private static func title(_ record: ToolBlockRecord) -> String {
+        let names = names(record).map(quoted).joined(separator: " \u{00B7} ")
+        if record.origin != nil {
+            // The waiting card asks as the Mac does; an answered one also says what it was about.
+            guard record.status != .awaitingApproval, let summary = record.mcpArgumentSummary else { return names }
+            return "\(names) \u{201C}\(spelledName(summary))\u{201D}"
+        }
+        if let step = record.mcpStepTitle { return VisibleText.marked(step, oneLine: true) }
+        return names.isEmpty ? record.call.name.replacingOccurrences(of: "_", with: " ") : names
+    }
+
+    private static func full(_ names: [String]) -> String? {
+        let spelled = names.map(spelledName)
+        guard spelled.contains(where: { $0.count > nameLimit }) else { return nil }
+        let full = spelled.map { "\u{201C}\($0)\u{201D}" }.joined(separator: " \u{00B7} ")
+        // Scalars: one character can hold thousands of combining marks.
+        let count = names.reduce(0) { $0 + $1.unicodeScalars.count }
+        return "\(full)\n\(names.count > 1 ? "Names" : "Name"): \(count.formatted()) characters"
+    }
+
+    /// The Mac's words: an MCP call names its server first.
+    private static func reason(_ record: ToolBlockRecord) -> String? {
+        let asked = record.askReason.flatMap { $0.isEmpty ? nil : VisibleText.spelledProse($0) }
+        guard let origin = record.origin else { return asked }
+        let from = "From the \(quoted(origin.server)) MCP server."
+        return asked.map { "\(from) \($0)" } ?? from
     }
 
     private static func pretty(_ arguments: [String: JSONValue]) -> String {
@@ -131,12 +212,17 @@ public struct ToolCallText: Equatable, Sendable {
         return count(shown) < count(raw) || returns(raw)
     }
 
-    private static func pieces(_ segments: [Segment]) -> [Piece] {
+    /// All of the arguments, in pieces small enough to draw.
+    public func pieces() -> [Piece] {
         var pieces: [Piece] = []
         for segment in segments {
             var lines: [Substring] = []
             var size = 0
-            func add(_ text: String) { pieces.append(Piece(id: pieces.count, text: text, isRest: segment.isRest)) }
+            var continuing = false
+            func add(_ text: String) {
+                pieces.append(Piece(id: pieces.count, text: text, isRest: segment.isRest, continuesLine: continuing))
+                continuing = false
+            }
             func flush() {
                 if !lines.isEmpty { add(lines.joined(separator: "\n")) }
                 lines = []
@@ -144,19 +230,20 @@ public struct ToolCallText: Equatable, Sendable {
             }
             for var line in segment.shown.split(separator: "\n", omittingEmptySubsequences: false) {
                 var length = line.count
-                if length > pieceCharacters {
+                if length > Self.pieceCharacters {
                     flush()
                     var characters = Array(line)[...]
-                    while characters.count > pieceCharacters {
-                        let head = Array(characters.prefix(pieceCharacters + 10))
-                        let end = VisibleText.cut(head, at: pieceCharacters)
+                    while characters.count > Self.pieceCharacters {
+                        let head = Array(characters.prefix(Self.pieceCharacters + 10))
+                        let end = VisibleText.cut(head, at: Self.pieceCharacters)
                         add(String(head[..<end]))
+                        continuing = true
                         characters = characters.dropFirst(end)
                     }
                     line = Substring(String(characters))
                     length = characters.count
                 }
-                if lines.count == pieceLines || size + length + 1 > pieceCharacters { flush() }
+                if lines.count == Self.pieceLines || size + length + 1 > Self.pieceCharacters { flush() }
                 lines.append(line)
                 size += length + 1
             }
@@ -188,7 +275,8 @@ public struct ToolCallText: Equatable, Sendable {
                 }
             }
             if !lines.isEmpty {
-                shown.append(Piece(id: shown.count, text: lines.joined(separator: "\n"), isRest: segment.isRest))
+                shown.append(Piece(id: shown.count, text: lines.joined(separator: "\n"), isRest: segment.isRest,
+                                   continuesLine: false))
             }
         }
         let left = total - whole

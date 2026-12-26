@@ -116,6 +116,7 @@ struct CodeCard: View {
 /// A tool call: what it is, how it went, and Allow once / Always allow / Deny while it waits for an answer.
 struct ToolCardView: View {
     @Environment(AppState.self) private var app
+    @Environment(TranscriptState.self) private var transcript
     let blockID: String
     let record: ToolBlockRecord
     let resultClipped: Bool
@@ -125,33 +126,39 @@ struct ToolCardView: View {
     @State private var buttonsHeight = 0.0
 
     var body: some View {
-        let text = ToolCallText(record)
+        let text = transcript.texts.text(blockID, record)
         let waiting = record.status == .awaitingApproval
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     titleLabel(text.title).lineLimit(1)
                     Spacer(minLength: 8)
+                    if text.unsandboxed { UnsandboxedTag() }
                     statusLabel
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     titleLabel(text.title)
+                    if text.unsandboxed { UnsandboxedTag() }
                     statusLabel
                 }
             }
+            if let names = text.longNames {
+                Text(names).font(.caption).foregroundStyle(.secondary).lineLimit(8)
+            }
             if waiting {
                 VStack(alignment: .leading, spacing: 8) {
-                    CallArguments(text: text, waiting: true)
-                    if let reason = text.reason { Text(reason).font(.callout) }
+                    // Above the arguments, as on the Mac, so that it cannot pass for the note or a warning under them.
+                    if let reason = text.reason { Text(reason).font(.callout).foregroundStyle(.secondary) }
+                    CallArguments(blockID: blockID, record: record, text: text, waiting: true)
                 }
                 .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { askedHeight = $0 })
                 // Right by the buttons, and before them for VoiceOver.
                 StartsAboveNote(blockID: blockID, note: text.startsAboveNote,
                                 asked: askedHeight, buttons: buttonsHeight)
-                approvalButtons
+                ApprovalButtons(blockID: blockID)
                     .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { buttonsHeight = $0 })
             } else {
-                CallArguments(text: text, waiting: false)
+                CallArguments(blockID: blockID, record: record, text: text, waiting: false)
             }
             if record.snapshotFile != nil && app.chat.supportsToolPictures {
                 ToolPictureRow(blockID: blockID, hidden: record.pictureHidden == true, canAct: canAct)
@@ -173,21 +180,6 @@ struct ToolCardView: View {
         Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold))
     }
 
-    private var approvalButtons: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { buttons }
-            VStack(alignment: .leading) { buttons }
-        }
-        .buttonStyle(.bordered)
-        .disabled(!app.chat.canAnswerCall)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        Button("Allow once") { Task { await app.chat.approve(blockID, always: false) } }.tint(.green)
-        Button("Always allow") { Task { await app.chat.approve(blockID, always: true) } }
-        Button("Deny", role: .destructive) { Task { await app.chat.deny(blockID) } }
-    }
-
     @ViewBuilder private var statusLabel: some View {
         switch record.status {
         case .awaitingApproval: Badge(text: "Needs OK", color: .orange)
@@ -202,19 +194,86 @@ struct ToolCardView: View {
     }
 }
 
+/// Says, as the Mac does, that the server of a call runs outside the sandbox.
+struct UnsandboxedTag: View {
+    var body: some View {
+        Text("Unsandboxed").font(.caption).foregroundStyle(.red).fixedSize()
+    }
+}
+
+/// Allow once, Always allow and Deny of a waiting call.
+struct ApprovalButtons: View {
+    @Environment(AppState.self) private var app
+    let blockID: String
+    @State private var gate = ApprovalGate()
+    /// The buttons have stood still long enough to allow.
+    @State private var settled = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { buttons }
+            VStack(alignment: .leading) { buttons }
+        }
+        .buttonStyle(.bordered)
+        .disabled(!app.chat.canAnswerCall)
+        // Called when they appear and each time they move.
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { _ in
+            gate.moved(at: .now)
+            settled = false
+        })
+        .task(id: settled) {
+            while !settled, !Task.isCancelled {
+                let wait = gate.wait(at: .now)
+                if wait == .zero {
+                    settled = true
+                } else {
+                    try? await Task.sleep(for: wait)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Allow once") { answer(allows: true) { await app.chat.approve(blockID, always: false) } }
+            .tint(.green)
+            .disabled(!settled || gate.isSent)
+        Button("Always allow") { answer(allows: true) { await app.chat.approve(blockID, always: true) } }
+            .disabled(!settled || gate.isSent)
+        Button("Deny", role: .destructive) { answer(allows: false) { await app.chat.deny(blockID) } }
+            .disabled(gate.isSent)
+    }
+
+    private func answer(allows: Bool, _ send: @escaping () async -> Void) {
+        guard gate.send(allows: allows, at: .now) else { return }
+        Task {
+            await send()
+            gate.answered()
+        }
+    }
+}
+
 /// The arguments of a call. All of them while it waits for an answer, so that nothing is allowed unseen; once answered,
 /// their first lines with what is left out counted. Warns under them of what was spelled out.
 struct CallArguments: View {
+    @Environment(TranscriptState.self) private var transcript
+    let blockID: String
+    let record: ToolBlockRecord
     let text: ToolCallText
     let waiting: Bool
     @State private var showsAll = false
 
     var body: some View {
-        let pieces = waiting || showsAll ? text.pieces : text.preview
+        let pieces = waiting || showsAll ? transcript.texts.pieces(blockID, record) : text.preview
         if !pieces.isEmpty {
             // Not lazy: a lazy stack here, inside the chat's, can open a long command as a blank screen.
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(pieces) { piece in
+                    // A symbol in the app's type, which no argument can draw: the line break here is not in the text.
+                    if piece.continuesLine {
+                        Label("same line", systemImage: "arrow.turn.down.right")
+                            .font(.caption2).foregroundStyle(.tertiary)
+                            .accessibilityLabel("The line goes on")
+                    }
                     Text(piece.text)
                         .foregroundStyle(waiting && !piece.isRest ? .primary : .secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,8 +282,15 @@ struct CallArguments: View {
             .font(.system(.caption, design: .monospaced))
         }
         if !waiting, let omission = text.omission {
-            Button(showsAll ? "Show less" : "Show \(omission.words)") { showsAll.toggle() }
-                .font(.footnote)
+            Button(showsAll ? "Show less" : "Show \(omission.words)") {
+                showsAll.toggle()
+                // Once the card has its new height: the chat would otherwise keep to its end, past the card.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    transcript.proxy?.scrollTo(blockID, anchor: .top)
+                }
+            }
+            .font(.footnote)
         }
         ForEach(text.warnings, id: \.self) { warning in
             Label {
