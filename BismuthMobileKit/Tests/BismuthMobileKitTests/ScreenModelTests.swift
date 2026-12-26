@@ -93,11 +93,6 @@ struct ScreenModelTests {
         #expect(MarkdownSegment.parse("just **text**") == [.prose("just **text**")])
         #expect(MarkdownSegment.parse("").isEmpty)
     }
-
-    @Test func argumentLinesAreSorted() {
-        let call = ToolCall(id: "1", name: "x", arguments: ["b": .number(2), "a": .string("hi")])
-        #expect(ToolBlockRecord(call: call, status: .done).argumentLines == ["a: hi", "b: 2"])
-    }
 }
 
 @Suite struct ComposerLogicTests {

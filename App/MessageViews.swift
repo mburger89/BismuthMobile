@@ -121,28 +121,24 @@ struct ToolCardView: View {
     let resultClipped: Bool
     let canAct: Bool
 
-    private var title: String { record.mcpStepTitle ?? record.call.name.replacingOccurrences(of: "_", with: " ") }
-
     var body: some View {
+        let text = ToolCallText(record)
+        let waiting = record.status == .awaitingApproval
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    titleLabel(text.title).lineLimit(1)
                     Spacer(minLength: 8)
                     statusLabel
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold))
+                    titleLabel(text.title)
                     statusLabel
                 }
             }
-            let lines = record.argumentLines
-            if !lines.isEmpty {
-                Text(lines.joined(separator: "\n")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                    .lineLimit(6)
-            }
-            if record.status == .awaitingApproval {
-                if let reason = record.askReason { Text(reason).font(.callout) }
+            CallArguments(text: text, waiting: waiting)
+            if waiting {
+                if let reason = text.reason { Text(reason).font(.callout) }
                 approvalButtons
             }
             if record.snapshotFile != nil && app.chat.supportsToolPictures {
@@ -159,6 +155,10 @@ struct ToolCardView: View {
         .padding(12)
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).stroke(record.status == .awaitingApproval ? Color.orange : .clear, lineWidth: 1.5) }
+    }
+
+    private func titleLabel(_ title: String) -> some View {
+        Label(title, systemImage: "wrench.and.screwdriver").font(.subheadline.weight(.semibold))
     }
 
     private var approvalButtons: some View {
@@ -186,6 +186,41 @@ struct ToolCardView: View {
         case .blocked: Label("Blocked", systemImage: "nosign").font(.caption).foregroundStyle(.red)
         case .stopped: Label("Stopped", systemImage: "stop.circle.fill").font(.caption).foregroundStyle(.secondary)
         case .notRun: Label("Not run", systemImage: "minus.circle").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The arguments of a call. All of them while it waits for an answer, so that nothing is allowed unseen; once answered,
+/// their first lines with what is left out counted. Warns under them of what was spelled out.
+struct CallArguments: View {
+    let text: ToolCallText
+    let waiting: Bool
+    @State private var showsAll = false
+
+    var body: some View {
+        let pieces = waiting || showsAll ? text.pieces : text.preview
+        if !pieces.isEmpty {
+            // Lazy: a command can be many screens long.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(pieces) { piece in
+                    Text(piece.text)
+                        .foregroundStyle(waiting && !piece.isRest ? .primary : .secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .font(.system(.caption, design: .monospaced))
+        }
+        if !waiting, let omission = text.omission {
+            Button(showsAll ? "Show less" : "Show \(omission.words)") { showsAll.toggle() }
+                .font(.footnote)
+        }
+        ForEach(text.warnings, id: \.self) { warning in
+            Label {
+                Text(warning)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+            }
+            .font(.footnote)
         }
     }
 }
