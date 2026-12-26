@@ -5,6 +5,10 @@ public struct ApprovalGate: Sendable {
     public static let settleTime = Duration.milliseconds(500)
 
     private var stoodSince: ContinuousClock.Instant?
+    /// Goes up with every move, so that the wait starts again even when nobody saw the gate between two moves.
+    public private(set) var moves = 0
+    /// The buttons have been seen to stand still long enough since the last move.
+    public private(set) var isSettled = false
     /// An answer is on its way to the Mac.
     public private(set) var isSent = false
 
@@ -13,7 +17,19 @@ public struct ApprovalGate: Sendable {
     public var canDeny: Bool { !isSent }
 
     /// The buttons appeared, or are somewhere else than before.
-    public mutating func moved(at now: ContinuousClock.Instant) { stoodSince = now }
+    public mutating func moved(at now: ContinuousClock.Instant) {
+        stoodSince = now
+        moves += 1
+        isSettled = false
+    }
+
+    /// Settles if the buttons have stood still long enough, else says how long that still takes.
+    public mutating func settle(at now: ContinuousClock.Instant) -> Duration? {
+        let wait = wait(at: now)
+        if wait > .zero { return wait }
+        isSettled = true
+        return nil
+    }
 
     /// How long until the buttons have stood still long enough.
     public func wait(at now: ContinuousClock.Instant) -> Duration {

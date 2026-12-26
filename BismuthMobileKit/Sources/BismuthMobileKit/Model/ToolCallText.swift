@@ -46,6 +46,8 @@ public struct ToolCallText: Equatable, Sendable {
     public let title: String
     /// The names in full, where the title had to cut one.
     public let longNames: String?
+    /// How long those names are, apart from them, so that no name can push it out of sight.
+    public let namesCount: String?
     /// The server runs outside the sandbox.
     public let unsandboxed: Bool
     public let reason: String?
@@ -71,19 +73,22 @@ public struct ToolCallText: Equatable, Sendable {
         let call = record.call
         let names = Self.names(record)
         title = Self.title(record)
-        longNames = Self.full(names)
+        (longNames, namesCount) = Self.full(names)
         unsandboxed = record.origin?.unsandboxed == true
         reason = Self.reason(record)
 
         // As the Mac: a built-in call's command or path as it is, everything else as JSON.
         var rest = call.arguments
         var segments: [Segment] = []
+        // The command or path as it came and as shown, so that the warning check does not spell it again.
+        var headline: (raw: String, shown: String)?
         if record.origin == nil {
             for key in ["command", "path", "file_path", "url", "query"] {
                 guard case .string(let value)? = rest[key], !value.isEmpty else { continue }
                 rest[key] = nil
                 let shown = VisibleText.marked(value, doublingBackslashes: true)
                 segments.append(Segment(shown: shown, isRest: false))
+                headline = (value, shown)
                 break
             }
         }
@@ -100,15 +105,21 @@ public struct ToolCallText: Equatable, Sendable {
         var warnings: [String] = []
         // As they came: JSON has spelled some of these characters before the card sees them.
         let named = [call.name, record.origin?.server ?? "", record.origin?.tool ?? ""]
-        let raw = named + Self.strings(.object(call.arguments))
+        let others = named + Self.strings(.object(rest))
         let asked = record.askReason ?? ""
-        if raw.contains(where: { Self.spelled($0, as: VisibleText.marked($0)) })
-            || Self.spelled(asked, as: VisibleText.spelledProse(asked)) {
+        if headline.map({ Self.spelled($0.raw, as: $0.shown) }) == true
+            || others.contains(where: { !Self.isPlain($0) && Self.spelled($0, as: VisibleText.marked($0)) })
+            || !Self.isPlain(asked) && Self.spelled(asked, as: VisibleText.spelledProse(asked)) {
             warnings.append(Self.spelledWarning)
         }
         let drawn = segments.map(\.shown) + [call.name, record.origin?.server ?? "", record.origin?.tool ?? ""]
         if drawn.contains(where: VisibleText.holdsRightToLeft) { warnings.append(Self.rightToLeftWarning) }
         self.warnings = warnings
+    }
+
+    /// Nothing but printable ASCII, tabs and line feeds: nearly every string, and none of these is ever spelled out.
+    private static func isPlain(_ text: String) -> Bool {
+        text.utf8.allSatisfy { $0 == 0x09 || $0 == 0x0A || (0x20...0x7E).contains($0) }
     }
 
     /// Every key and string of the arguments.
@@ -166,13 +177,13 @@ public struct ToolCallText: Equatable, Sendable {
         return names.isEmpty ? record.call.name.replacingOccurrences(of: "_", with: " ") : names
     }
 
-    private static func full(_ names: [String]) -> String? {
+    private static func full(_ names: [String]) -> (String?, String?) {
         let spelled = names.map(spelledName)
-        guard spelled.contains(where: { $0.count > nameLimit }) else { return nil }
+        guard spelled.contains(where: { $0.count > nameLimit }) else { return (nil, nil) }
         let full = spelled.map { "\u{201C}\($0)\u{201D}" }.joined(separator: " \u{00B7} ")
         // Scalars: one character can hold thousands of combining marks.
         let count = names.reduce(0) { $0 + $1.unicodeScalars.count }
-        return "\(full)\n\(names.count > 1 ? "Names" : "Name"): \(count.formatted()) characters"
+        return (full, "\(names.count > 1 ? "Names" : "Name"): \(count.formatted()) characters")
     }
 
     /// The Mac's words: an MCP call names its server first.

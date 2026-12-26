@@ -28,6 +28,11 @@ public final class ToolCallTextCache {
         return pieces
     }
 
+    /// Drops the calls whose block is not among `ids`.
+    public func keep(_ ids: Set<String>) {
+        entries = entries.filter { ids.contains($0.key) }
+    }
+
     public func clear() { entries = [:] }
 
     private func entry(_ id: String, _ record: ToolBlockRecord) -> Entry {

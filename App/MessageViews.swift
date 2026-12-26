@@ -142,8 +142,12 @@ struct ToolCardView: View {
                     statusLabel
                 }
             }
-            if let names = text.longNames {
-                Text(names).font(.caption).foregroundStyle(.secondary).lineLimit(8)
+            if let names = text.longNames, let count = text.namesCount {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(names).lineLimit(8)
+                    Text(count)
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
             if waiting {
                 VStack(alignment: .leading, spacing: 8) {
@@ -206,8 +210,6 @@ struct ApprovalButtons: View {
     @Environment(AppState.self) private var app
     let blockID: String
     @State private var gate = ApprovalGate()
-    /// The buttons have stood still long enough to allow.
-    @State private var settled = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -217,18 +219,10 @@ struct ApprovalButtons: View {
         .buttonStyle(.bordered)
         .disabled(!app.chat.canAnswerCall)
         // Called when they appear and each time they move.
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { _ in
-            gate.moved(at: .now)
-            settled = false
-        })
-        .task(id: settled) {
-            while !settled, !Task.isCancelled {
-                let wait = gate.wait(at: .now)
-                if wait == .zero {
-                    settled = true
-                } else {
-                    try? await Task.sleep(for: wait)
-                }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { _ in gate.moved(at: .now) })
+        .task(id: gate.moves) {
+            while !Task.isCancelled, let wait = gate.settle(at: .now) {
+                try? await Task.sleep(for: wait)
             }
         }
     }
@@ -236,9 +230,9 @@ struct ApprovalButtons: View {
     @ViewBuilder private var buttons: some View {
         Button("Allow once") { answer(allows: true) { await app.chat.approve(blockID, always: false) } }
             .tint(.green)
-            .disabled(!settled || gate.isSent)
+            .disabled(!gate.isSettled || gate.isSent)
         Button("Always allow") { answer(allows: true) { await app.chat.approve(blockID, always: true) } }
-            .disabled(!settled || gate.isSent)
+            .disabled(!gate.isSettled || gate.isSent)
         Button("Deny", role: .destructive) { answer(allows: false) { await app.chat.deny(blockID) } }
             .disabled(gate.isSent)
     }

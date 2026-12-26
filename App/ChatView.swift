@@ -88,6 +88,7 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: arrived) { old, new in
                 let added = new.count != old.count
+                if added { cards.texts.keep(Set(chat.blocks.map(\.block.blockID))) }
                 guard TranscriptFollow.toBottom(grew: added || new.length != old.length, waiting: new.waiting,
                                                 before: old.waiting) else { return }
                 withAnimation(added ? .default : nil) { proxy.scrollTo("bottom") }

@@ -161,7 +161,8 @@ import Testing
         let long = String(repeating: "n", count: 90)
         let shown = text([:], name: long)
         #expect(shown.title == "\u{201C}" + String(repeating: "n", count: 39) + "\u{2026}\u{201D}")
-        #expect(shown.longNames == "\u{201C}\(long)\u{201D}\nName: 90 characters")
+        #expect(shown.longNames == "\u{201C}\(long)\u{201D}")
+        #expect(shown.namesCount == "Name: 90 characters")
         #expect(text([:]).longNames == nil)
     }
 
@@ -207,6 +208,28 @@ import Testing
         #expect(cache.pieceBuilds == 2)
         cache.clear()
         _ = cache.text("t1", call)
+        #expect(cache.builds == 3)
+    }
+
+    /// The count stands apart from the names, so that no name is long enough to push it out of sight.
+    @Test func theCountIsNotPartOfTheNames() {
+        let tool = String(repeating: "n", count: 600)
+        let origin = ToolOrigin(server: "s", tool: tool, outsideContent: false, unsandboxed: false)
+        let shown = text([:], origin: origin)
+        #expect(shown.namesCount == "Names: 601 characters")
+        #expect(shown.longNames?.contains("characters") == false)
+        #expect(text([:]).namesCount == nil)
+    }
+
+    @MainActor @Test func callsThatAreGoneAreDropped() {
+        let cache = ToolCallTextCache()
+        let call = record("run_shell", ["command": .string("ls")])
+        _ = cache.text("t1", call)
+        _ = cache.text("t2", call)
+        cache.keep(["t1", "a1"])
+        _ = cache.text("t1", call)
+        #expect(cache.builds == 2)
+        _ = cache.text("t2", call)
         #expect(cache.builds == 3)
     }
 }

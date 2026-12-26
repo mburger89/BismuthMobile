@@ -51,4 +51,20 @@ import Testing
         let denied = gate.send(allows: false, at: start)
         #expect(denied)
     }
+
+    /// Settled and moved again before the view looked: the count tells it to wait once more, and the gate opens.
+    @Test func theGateOpensAgainAfterAMoveNobodySawItClosedFor() {
+        var gate = ApprovalGate()
+        gate.moved(at: start)
+        let seen = gate.moves
+        let first = gate.settle(at: start + .milliseconds(500))
+        #expect(first == nil && gate.isSettled)
+        gate.moved(at: start + .seconds(1))
+        #expect(!gate.isSettled)
+        #expect(gate.moves > seen)
+        let early = gate.settle(at: start + .milliseconds(1_200))
+        #expect(early == .milliseconds(300) && !gate.isSettled)
+        let late = gate.settle(at: start + .milliseconds(1_500))
+        #expect(late == nil && gate.isSettled)
+    }
 }
