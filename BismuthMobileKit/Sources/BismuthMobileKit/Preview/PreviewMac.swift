@@ -76,7 +76,9 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
         var blocks: [StoredBlock]
         switch id {
         case approvalID:
-            let call = ToolCall(id: "call-1", name: "run_command", arguments: ["command": .string("rm -rf build")])
+            // The Mac goes on generating while it waits for the answer.
+            flags.generating = true
+            let call = ToolCall(id: "call-1", name: "run_shell", arguments: ["command": .string("rm -rf build")])
             let record = ToolBlockRecord(call: call, status: .awaitingApproval, askReason: "Deletes files.")
             blocks = [.user(id: "u1", text: "Clean up the build folder.", images: []),
                       .tool(id: "t1", record: record)]

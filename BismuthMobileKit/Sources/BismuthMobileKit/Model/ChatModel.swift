@@ -28,6 +28,8 @@ public final class ChatModel {
     public var pausedNoticeID: String? { flags.pausedNoticeID }
     /// Continue and Stop work while the reply is paused. A paused reply still counts as generating, so only read-only blocks them.
     public var canAnswerPause: Bool { !isReadOnly }
+    /// Allow and Deny work while a call waits. The Mac keeps generating during the wait, so only read-only blocks them.
+    public var canAnswerCall: Bool { !isReadOnly }
     /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
     public var status: ChatStatus { ChatStatus(flags: flags, fallbackModelName: modelName) }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).

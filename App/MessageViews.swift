@@ -179,7 +179,7 @@ struct ToolCardView: View {
             VStack(alignment: .leading) { buttons }
         }
         .buttonStyle(.bordered)
-        .disabled(!canAct)
+        .disabled(!app.chat.canAnswerCall)
     }
 
     @ViewBuilder private var buttons: some View {
