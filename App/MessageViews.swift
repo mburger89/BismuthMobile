@@ -120,6 +120,9 @@ struct ToolCardView: View {
     let record: ToolBlockRecord
     let resultClipped: Bool
     let canAct: Bool
+    /// The drawn heights of what is asked and of the buttons, for the note that it starts above.
+    @State private var askedHeight = 0.0
+    @State private var buttonsHeight = 0.0
 
     var body: some View {
         let text = ToolCallText(record)
@@ -136,10 +139,19 @@ struct ToolCardView: View {
                     statusLabel
                 }
             }
-            CallArguments(text: text, waiting: waiting)
             if waiting {
-                if let reason = text.reason { Text(reason).font(.callout) }
+                VStack(alignment: .leading, spacing: 8) {
+                    CallArguments(text: text, waiting: true)
+                    if let reason = text.reason { Text(reason).font(.callout) }
+                }
+                .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { askedHeight = $0 })
+                // Right by the buttons, and before them for VoiceOver.
+                StartsAboveNote(blockID: blockID, note: text.startsAboveNote,
+                                asked: askedHeight, buttons: buttonsHeight)
                 approvalButtons
+                    .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { buttonsHeight = $0 })
+            } else {
+                CallArguments(text: text, waiting: false)
             }
             if record.snapshotFile != nil && app.chat.supportsToolPictures {
                 ToolPictureRow(blockID: blockID, hidden: record.pictureHidden == true, canAct: canAct)
@@ -221,6 +233,31 @@ struct CallArguments: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
             }
             .font(.footnote)
+        }
+    }
+}
+
+/// Says by the buttons that the start of what is asked is out of sight; a tap goes there.
+struct StartsAboveNote: View {
+    @Environment(TranscriptState.self) private var transcript
+    let blockID: String
+    let note: String
+    let asked: Double
+    let buttons: Double
+
+    var body: some View {
+        if ToolCallText.startsAbove(arguments: asked, buttons: buttons, viewport: transcript.viewport) {
+            Button {
+                withAnimation { transcript.proxy?.scrollTo(blockID, anchor: .top) }
+            } label: {
+                Label {
+                    Text(note)
+                } icon: {
+                    Image(systemName: "arrow.up").foregroundStyle(.orange).accessibilityHidden(true)
+                }
+                .font(.footnote.weight(.semibold))
+            }
+            .buttonStyle(.plain)
         }
     }
 }

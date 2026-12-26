@@ -49,6 +49,18 @@ public struct ToolCallText: Equatable, Sendable {
     public let preview: [Piece]
     public let omission: Omission?
     public let warnings: [String]
+    /// What stands by the buttons when the start of the arguments is above the screen, in the Mac's words.
+    public let startsAboveNote: String
+
+    /// The card's padding and what follows it at the foot of the chat: still under the buttons where the chat rests.
+    private static let underButtons = 28.0
+    private static let spacing = 8.0
+
+    /// Whether the start of the arguments is out of sight while the buttons are on screen. From the heights as drawn,
+    /// so that it holds at every text size; `viewport` 0 is not yet known.
+    public static func startsAbove(arguments: Double, buttons: Double, viewport: Double) -> Bool {
+        viewport > 0 && arguments + spacing + buttons + underButtons > viewport
+    }
 
     public init(_ record: ToolBlockRecord) {
         let call = record.call
@@ -76,6 +88,8 @@ public struct ToolCallText: Equatable, Sendable {
         }
 
         pieces = Self.pieces(segments)
+        let lines = segments.reduce(0) { $0 + $1.shown.split(separator: "\n", omittingEmptySubsequences: false).count }
+        startsAboveNote = lines > 1 ? "\(lines.formatted()) lines, starts above" : "Starts above"
         (preview, omission) = Self.preview(segments)
 
         var warnings: [String] = []

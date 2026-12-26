@@ -112,4 +112,19 @@ import Testing
         let shown = text(["command": .string("echo" + String(repeating: " ", count: 500) + "; rm x")])
         #expect(joined(shown.pieces) == "echo\u{27E8}500 spaces\u{27E9}; rm x")
     }
+
+    /// The words beside the buttons count every line of what is shown, as the Mac's do.
+    @Test func theNoteCountsAllTheLines() {
+        let long = (1...300).map { "echo \($0)" }.joined(separator: "\n")
+        #expect(text(["command": .string(long)]).startsAboveNote == "300 lines, starts above")
+        #expect(text(["command": .string("1\n2"), "timeout": .number(5)]).startsAboveNote == "5 lines, starts above")
+        #expect(text(["command": .string(String(repeating: "x", count: 9_000))]).startsAboveNote == "Starts above")
+    }
+
+    /// Above when the arguments and the buttons, with what is under the buttons, are taller than what can be seen.
+    @Test func theStartIsAboveOnlyWhenItCannotBeSeenWithTheButtons() {
+        #expect(!ToolCallText.startsAbove(arguments: 500, buttons: 50, viewport: 600))
+        #expect(ToolCallText.startsAbove(arguments: 520, buttons: 50, viewport: 600))
+        #expect(!ToolCallText.startsAbove(arguments: 520, buttons: 50, viewport: 0))
+    }
 }

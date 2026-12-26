@@ -1,10 +1,19 @@
 import BismuthMobileKit
 import SwiftUI
 
+/// What the cards of the open chat need of its scroll view.
+@MainActor @Observable
+final class TranscriptState {
+    /// The height that can be seen between the bars.
+    var viewport = 0.0
+    @ObservationIgnored var proxy: ScrollViewProxy?
+}
+
 struct ChatView: View {
     @Environment(AppState.self) private var app
     let chatID: UUID?
     @State private var editing: EditTarget?
+    @State private var cards = TranscriptState()
 
     private var chat: ChatModel { app.chat }
 
@@ -66,6 +75,9 @@ struct ChatView: View {
                 .padding(.horizontal)
             }
             .defaultScrollAnchor(.bottom)
+            .onGeometryChange(for: Double.self, of: { $0.size.height }, action: { cards.viewport = $0 })
+            .environment(cards)
+            .onAppear { cards.proxy = proxy }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: chat.blocks.count) { withAnimation { proxy.scrollTo("bottom") } }
             .onChange(of: chat.blocks.last?.block.textLength) { proxy.scrollTo("bottom") }
