@@ -200,8 +200,8 @@ struct CallArguments: View {
     var body: some View {
         let pieces = waiting || showsAll ? text.pieces : text.preview
         if !pieces.isEmpty {
-            // Lazy: a command can be many screens long.
-            LazyVStack(alignment: .leading, spacing: 0) {
+            // Not lazy: a lazy stack here, inside the chat's, can open a long command as a blank screen.
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(pieces) { piece in
                     Text(piece.text)
                         .foregroundStyle(waiting && !piece.isRest ? .primary : .secondary)

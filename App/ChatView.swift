@@ -45,15 +45,19 @@ struct ChatView: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if isUnreachable { ConnectionBanner(lastSeen: lastSeen) }
-                    if chat.hasMoreBefore {
-                        Button("Load earlier messages") { Task { await chat.olderBlocks() } }
-                            .frame(maxWidth: .infinity)
+                // A waiting call and what follows it are laid out in full: a lazy stack guesses the height of what it
+                // has not drawn, and a long command then opens blank or part way up, away from its buttons.
+                let waiting = chat.blocks.firstIndex(where: \.block.isAwaitingApproval) ?? chat.blocks.endIndex
+                VStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if isUnreachable { ConnectionBanner(lastSeen: lastSeen) }
+                        if chat.hasMoreBefore {
+                            Button("Load earlier messages") { Task { await chat.olderBlocks() } }
+                                .frame(maxWidth: .infinity)
+                        }
+                        rows(chat.blocks[..<waiting])
                     }
-                    ForEach(chat.blocks, id: \.block.blockID) { block in
-                        BlockView(block: block, canAct: !chat.isReadOnly && !chat.flags.generating) { id, text in editing = EditTarget(id: id, text: text) }
-                    }
+                    rows(chat.blocks[waiting...])
                     if let error = chat.lastError, !isUnreachable {
                         Text(error).font(.callout).foregroundStyle(.red)
                     }
@@ -65,6 +69,14 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: chat.blocks.count) { withAnimation { proxy.scrollTo("bottom") } }
             .onChange(of: chat.blocks.last?.block.textLength) { proxy.scrollTo("bottom") }
+        }
+    }
+
+    private func rows(_ blocks: ArraySlice<RemoteBlock>) -> some View {
+        ForEach(blocks, id: \.block.blockID) { block in
+            BlockView(block: block, canAct: !chat.isReadOnly && !chat.flags.generating) { id, text in
+                editing = EditTarget(id: id, text: text)
+            }
         }
     }
 
@@ -100,6 +112,10 @@ extension StoredBlock {
         case .user(let id, _, _), .assistant(let id, _, _), .thinking(let id, _), .notice(let id, _, _), .tool(let id, _),
              .compaction(let id, _): id
         }
+    }
+
+    var isAwaitingApproval: Bool {
+        if case .tool(_, let record) = self { record.status == .awaitingApproval } else { false }
     }
 
     /// Changes while a reply streams, so the view can follow it to the bottom.
