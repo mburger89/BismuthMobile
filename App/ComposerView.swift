@@ -2,7 +2,7 @@ import BismuthMobileKit
 import PhotosUI
 import SwiftUI
 
-/// The message box: photos, camera, Send; "Reply running" with Stop while a reply is generating.
+/// The message box: photos, camera, Send; a line with Stop while a reply is generating or waits for the person.
 struct ComposerView: View {
     let chat: ChatModel
     let disabled: Bool
@@ -48,16 +48,17 @@ struct ComposerView: View {
                 .accessibilityLabel("Compacting")
                 .accessibilityValue(row.progress.map { "\(Int($0 * 100)) percent" } ?? "")
             }
-            if running {
+            if let state = chat.replyState {
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        ProgressView()
-                        Text("Reply running").font(.subheadline.weight(.semibold))
+                        // Nothing spins while the person is the one to act.
+                        if state == .running { ProgressView() }
+                        Text(state.words).font(.subheadline.weight(.semibold))
                         Spacer()
                         stopButton
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Reply running").font(.subheadline.weight(.semibold))
+                        Text(state.words).font(.subheadline.weight(.semibold))
                         stopButton
                     }
                 }

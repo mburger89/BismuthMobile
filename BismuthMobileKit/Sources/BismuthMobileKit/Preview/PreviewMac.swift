@@ -56,11 +56,36 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
         var out = try ServerMessage.reply(id: message.id, reply).encodedLine()
         out.removeLast()
         sink.yield(out)
+        switch message.request {
+        case .approve(let blockID, _): try answer(blockID, .done)
+        case .deny(let blockID): try answer(blockID, .denied)
+        default: break
+        }
+    }
+
+    /// As the Mac does after an answer: the call again, with how it went.
+    private func answer(_ blockID: String, _ status: ToolStatus) throws {
+        guard blockID == Self.waitingID else { return }
+        var record = Self.waitingRecord()
+        record.status = status
+        let block = RemoteBlock(block: .tool(id: blockID, record: record))
+        var out = try ServerMessage.event(.blockChanged(block)).encodedLine()
+        out.removeLast()
+        sink.yield(out)
     }
 
     // MARK: Canned content
 
     static var now: Date { Date() }
+
+    private static let waitingID = "t1"
+
+    /// The call of the approval chat, with a reason the Mac gives.
+    static func waitingRecord() -> ToolBlockRecord {
+        let call = ToolCall(id: "call-1", name: "run_shell", arguments: ["command": .string("rm -rf build")])
+        return ToolBlockRecord(call: call, status: .awaitingApproval,
+                               askReason: "Asking because this reply read web content.")
+    }
 
     static var chats: [RemoteChat] {
         [RemoteChat(id: runningID, title: "Refactor the importer", updatedAt: now, state: .generating, isCurrent: true),
@@ -78,10 +103,8 @@ public final class PreviewMac: LineTransport, @unchecked Sendable {
         case approvalID:
             // The Mac goes on generating while it waits for the answer.
             flags.generating = true
-            let call = ToolCall(id: "call-1", name: "run_shell", arguments: ["command": .string("rm -rf build")])
-            let record = ToolBlockRecord(call: call, status: .awaitingApproval, askReason: "Deletes files.")
             blocks = [.user(id: "u1", text: "Clean up the build folder.", images: []),
-                      .tool(id: "t1", record: record)]
+                      .tool(id: waitingID, record: waitingRecord())]
         case codeID:
             let call = ToolCall(id: "call-2", name: "read_file", arguments: ["path": .string("Debounce.swift")])
             let record = ToolBlockRecord(call: call, status: .done, result: "struct Debounce {}")
