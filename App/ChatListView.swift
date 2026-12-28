@@ -117,7 +117,7 @@ struct ChatRow: View {
         switch chat.state {
         case .generating: Badge(text: "Running", color: .blue, spinning: true)
         case .runningStep(let step, _): Badge(text: "Step \(step)", color: .blue, spinning: true)
-        case .awaitingApproval: Badge(text: "Needs OK", color: .orange, symbol: "hand.raised.fill")
+        case .awaitingApproval: Badge(text: "Needs you", color: .orange, symbol: "hand.raised.fill")
         case .compacting: Badge(text: "Compacting", color: .blue, spinning: true)
         case .saveFailed: Badge(text: "Not saved", color: .red, symbol: "exclamationmark.triangle.fill")
         case .idle: EmptyView()

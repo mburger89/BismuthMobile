@@ -28,6 +28,20 @@ public final class ChatModel {
     public var pausedNoticeID: String? { flags.pausedNoticeID }
     /// Continue and Stop work while the reply is paused. A paused reply still counts as generating, so only read-only blocks them.
     public var canAnswerPause: Bool { !isReadOnly }
+    /// Allow and Deny work while a call waits. The Mac keeps generating during the wait, so that does not block them;
+    /// a cached copy and a Mac out of reach do, as they do the composer.
+    public var canAnswerCall: Bool {
+        if case .unreachable = connection.state { return false }
+        return !isReadOnly
+    }
+    /// What the bar above the message box says while a reply is under way; nil when none is.
+    public var replyState: ReplyState? {
+        guard flags.generating else { return nil }
+        let waits = blocks.contains { block in
+            if case .tool(_, let record) = block.block { record.status == .awaitingApproval } else { false }
+        }
+        return waits ? .waitingForYou : .running
+    }
     /// The line under the prompt box: model, context fill and reply speed. The snapshot's model name is the fallback.
     public var status: ChatStatus { ChatStatus(flags: flags, fallbackModelName: modelName) }
     /// The compaction row above the composer: nil when none runs, else how far it is (nil inside for a Mac that sends no number).
@@ -369,6 +383,18 @@ public final class ChatModel {
         } catch {
             lastError = error.localizedDescription
             return false
+        }
+    }
+}
+
+/// A reply under way: at work, or stopped at a call until the person answers.
+public enum ReplyState: Equatable, Sendable {
+    case running, waitingForYou
+
+    public var words: String {
+        switch self {
+        case .running: "Reply running"
+        case .waitingForYou: "Waiting for you"
         }
     }
 }

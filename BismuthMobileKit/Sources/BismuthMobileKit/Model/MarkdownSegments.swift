@@ -40,20 +40,3 @@ public enum MarkdownSegment: Equatable, Sendable {
         return segments
     }
 }
-
-extension ToolBlockRecord {
-    /// The call's arguments on a few short lines (`key: value`), for the tool card.
-    public var argumentLines: [String] {
-        call.arguments.keys.sorted().map { key in
-            let value: String
-            switch call.arguments[key] {
-            case .string(let text)?: value = text
-            case .number(let number)?: value = number.rounded() == number ? String(Int(number)) : String(number)
-            case .bool(let flag)?: value = flag ? "true" : "false"
-            case .null?, nil: value = "null"
-            case let other?: value = (try? String(data: RemoteProtocol.makeEncoder().encode(other), encoding: .utf8)) ?? ""
-            }
-            return "\(key): \(value)"
-        }
-    }
-}

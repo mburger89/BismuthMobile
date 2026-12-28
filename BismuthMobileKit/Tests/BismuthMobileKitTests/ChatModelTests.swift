@@ -85,6 +85,21 @@ struct ChatModelTests {
         connection.disconnect()
     }
 
+    @Test func aCallCannotBeAnsweredWhileTheMacIsOutOfReach() async throws {
+        let mac = try await FakeMac.start()
+        defer { mac.stop() }
+        serve(mac, SnapshotBox(snapshot([user("u1")])))
+        let connection = MacConnection(credentials: MemoryCredentialStore(credentials(mac)))
+        await connection.connect()
+        let model = ChatModel(connection: connection)
+        await model.open(chatID)
+        #expect(model.canAnswerCall)
+        mac.dropAll()
+        await eventually("off while out of reach") { !model.canAnswerCall }
+        await eventually("back with the connection") { model.canAnswerCall }
+        connection.disconnect()
+    }
+
     @Test func fellBehindReattaches() async throws {
         let mac = try await FakeMac.start()
         defer { mac.stop() }
