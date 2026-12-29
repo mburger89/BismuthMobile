@@ -65,7 +65,6 @@ final class AppState {
         #endif
     }
 
-    var deviceName: String { UIDevice.current.name }
 
     private init() {
         let options = LaunchOptions()
