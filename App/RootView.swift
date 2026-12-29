@@ -1,14 +1,15 @@
 import BismuthMobileKit
 import SwiftUI
 
-/// Switches on where the connection stands: the scanner when not paired, the chat list otherwise.
+/// Switches on where the connection stands: pairing when not paired, the chat list otherwise.
 struct RootView: View {
     @Environment(AppState.self) private var app
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
-            switch app.connection.state {
+            // Pairing connects before it has paired: stay on the pairing screen, which shows the progress and a failure.
+            switch app.pairing.isPairing ? .notPaired : app.connection.state {
             case .notPaired:
                 PairingView()
             case .updateNeeded(let phone):

@@ -129,13 +129,11 @@ struct ScreenModelTests {
         #expect(draft.edits(against: card) == [.goal("G2"), .plan(["a", "c"]), .next("X")])
     }
 
-    @Test func scanGateTakesOneCodeUntilReset() {
+    @Test func scanGateTakesOneCode() {
         var gate = ScanGate()
         let first = gate.accept()
         let second = gate.accept()
-        gate.reset()
-        let third = gate.accept()
-        #expect(first && !second && third)
+        #expect(first && !second)
     }
 
     @MainActor @Test func connectionKeepsTheMacsCommands() async throws {

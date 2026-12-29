@@ -35,6 +35,8 @@ final class AppState {
     let list: ChatListModel
     let cache: OfflineCache
     let credentials: any CredentialStore
+    /// Lives here, not in the pairing screen, so that a failure is still there after the connection has tried.
+    let pairing: PairingModel
 
     /// The open chat as a path of at most one route; notification taps, `chatSwitched` and debug screens set it.
     var path: [Route] = []
@@ -83,6 +85,7 @@ final class AppState {
         cache = OfflineCache(directory: directory)
         chat = ChatModel(connection: connection, cache: cache)
         list = ChatListModel(connection: connection, cache: cache)
+        pairing = PairingModel(connection: connection, deviceName: UIDevice.current.name, topic: Self.bundleID)
         let list = list
         chat.onChatListChanged = { Task { await list.refresh() } }
         chat.onChatSwitched = { [weak self] id in self?.path = [.chat(id)] }

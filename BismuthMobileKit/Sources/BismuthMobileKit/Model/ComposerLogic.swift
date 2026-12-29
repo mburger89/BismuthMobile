@@ -49,7 +49,7 @@ public struct TaskCardDraft: Equatable, Sendable {
     }
 }
 
-/// Lets a scanner report one code at a time: after a code is taken no more are, until `reset()` (pairing failed).
+/// Lets a scanner report one code: after a code is taken no more are. Each opening of the camera has its own.
 public struct ScanGate: Sendable {
     private var taken = false
     public init() {}
@@ -59,6 +59,4 @@ public struct ScanGate: Sendable {
         taken = true
         return true
     }
-
-    public mutating func reset() { taken = false }
 }
