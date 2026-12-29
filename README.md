@@ -29,6 +29,9 @@ With the default path, plain commands work:
     cd BismuthMobileKit && swift test
     xcodebuild -project Bismuth.xcodeproj -scheme Bismuth -destination 'generic/platform=iOS Simulator' build
 
+**Xcode Cloud** clones only this repository, so `ci_scripts/ci_post_clone.sh` fetches `BismuthWire` from the public Bismuth
+repository. When the app needs a newer `BismuthWire`, publish Bismuth first.
+
 ## Live test against a Mac
 
 `BismuthMobileKit/Tests/BismuthMobileKitTests/LiveMacTests.swift` pairs with a running Bismuth and exercises it end to end.
