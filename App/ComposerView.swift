@@ -11,7 +11,7 @@ struct ComposerView: View {
 
     @Environment(\.dynamicTypeSize) private var sizeClass
     @State private var text = AppState.shared.launch.screen == "slash" ? "/" : ""
-    @State private var photos: [Data] = []
+    @State private var photos: [DraftPhoto] = []
     @State private var picked: [PhotosPickerItem] = []
     @State private var showCamera = false
     @State private var sendError: String?
@@ -66,8 +66,9 @@ struct ComposerView: View {
             if !photos.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
-                        ForEach(photos.indices, id: \.self) { index in
-                            thumbnail(index)
+                        // By identity: a thumbnail can be drawn once more after its photo has left the box.
+                        ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                            thumbnail(photo, number: index + 1)
                         }
                     }
                 }
@@ -129,7 +130,7 @@ struct ComposerView: View {
         .onChange(of: picked) { _, items in Task { await load(items) } }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { data in
-                if let data { photos.append(data) }
+                if let data { photos.append(DraftPhoto(data)) }
                 showCamera = false
             }
             .ignoresSafeArea()
@@ -141,22 +142,22 @@ struct ComposerView: View {
             .buttonStyle(.borderedProminent).tint(.red).controlSize(.small).fixedSize()
     }
 
-    private func thumbnail(_ index: Int) -> some View {
+    private func thumbnail(_ photo: DraftPhoto, number: Int) -> some View {
         ZStack(alignment: .topTrailing) {
-            if let image = UIImage(data: photos[index]) {
+            if let image = UIImage(data: photo.data) {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 10))
-                    .accessibilityLabel("Photo \(index + 1)")
+                    .accessibilityLabel("Photo \(number)")
             }
-            Button { photos.remove(at: index) } label: {
+            Button { photos.remove(photo.id) } label: {
                 Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6))
             }
-            .accessibilityLabel("Remove photo \(index + 1)")
+            .accessibilityLabel("Remove photo \(number)")
         }
     }
 
     private func load(_ items: [PhotosPickerItem]) async {
         for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self) { photos.append(data) }
+            if let data = try? await item.loadTransferable(type: Data.self) { photos.append(DraftPhoto(data)) }
         }
         picked = []
     }
@@ -165,7 +166,7 @@ struct ComposerView: View {
         sending = true
         defer { sending = false }
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        sendError = await chat.send(message, photos: photos)
+        sendError = await chat.send(message, photos: photos.data)
         if sendError == nil {
             text = ""
             photos = []
@@ -176,7 +177,7 @@ struct ComposerView: View {
     private func pullBack(_ id: String) async {
         guard let pulled = await chat.pullBack(id, currentPhotos: photos.count) else { return }
         text = text.isEmpty ? pulled.text : text + "\n" + pulled.text
-        photos += pulled.photos
+        photos += pulled.photos.map(DraftPhoto.init)
     }
 }
 
