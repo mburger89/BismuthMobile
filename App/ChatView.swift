@@ -15,6 +15,8 @@ struct ChatView: View {
     let chatID: UUID?
     @State private var editing: EditTarget?
     @State private var cards = TranscriptState()
+    /// Held here so that the box keeps what is typed when the Duo folds or opens.
+    @State private var draft = ComposerDraft()
 
     private var chat: ChatModel { app.chat }
 
@@ -32,7 +34,7 @@ struct ChatView: View {
             transcript
         } composer: {
             ComposerView(chat: chat, disabled: chat.isReadOnly || isUnreachable, commands: app.connection.commands,
-                         onModelTap: { app.showModels = true })
+                         onModelTap: { app.showModels = true }, draft: draft)
         }
         .navigationTitle(chat.title.isEmpty ? "New chat" : chat.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -48,6 +50,7 @@ struct ChatView: View {
         .task(id: chatID) {
             await chat.open(chatID)
             #if DEBUG
+            if app.launch.screen == "slash" { draft.text = "/" }
             if app.launch.screen == "edit", case .user(let id, let text, _)? = chat.blocks.first?.block {
                 editing = EditTarget(id: id, text: text)
             }

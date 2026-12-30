@@ -8,19 +8,22 @@ struct ComposerView: View {
     let disabled: Bool
     let commands: [RemoteCommandInfo]
     let onModelTap: () -> Void
+    @Bindable var draft: ComposerDraft
 
     @Environment(\.dynamicTypeSize) private var sizeClass
-    @State private var text = AppState.shared.launch.screen == "slash" ? "/" : ""
-    @State private var photos: [DraftPhoto] = []
     @State private var picked: [PhotosPickerItem] = []
+    @State private var showPhotos = false
     @State private var showCamera = false
+    /// The chat in which the photo picker or the camera was opened; it can change while they are up, as on `/new`.
+    @State private var photoPlace: ComposerDraft.Place?
     @State private var sendError: String?
     @State private var sending = false
 
-    private var suggestions: [RemoteCommandInfo] { SlashCommands.matches(text, in: commands) }
+    private var suggestions: [RemoteCommandInfo] { SlashCommands.matches(draft.text, in: commands) }
     private var running: Bool { chat.flags.generating }
     private var canSend: Bool {
-        !disabled && (!running || chat.supportsQueue) && !sending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty)
+        let empty = draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draft.photos.isEmpty
+        return !disabled && (!running || chat.supportsQueue) && !sending && !empty
     }
 
     var body: some View {
@@ -29,7 +32,7 @@ struct ComposerView: View {
                 VStack(spacing: 6) {
                     ForEach(chat.queue) { item in
                         QueueRow(item: item, running: running, disabled: disabled,
-                                 onPullBack: { Task { await pullBack(item.id) } },
+                                 onPullBack: { Task { await draft.pullBack(item.id, from: chat) } },
                                  onSteer: { Task { await chat.steer(item.id) } },
                                  onDelete: { Task { await chat.deleteQueued(item.id) } })
                     }
@@ -63,11 +66,11 @@ struct ComposerView: View {
                     }
                 }
             }
-            if !photos.isEmpty {
+            if !draft.photos.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         // By identity: a thumbnail can be drawn once more after its photo has left the box.
-                        ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                        ForEach(Array(draft.photos.enumerated()), id: \.element.id) { index, photo in
                             thumbnail(photo, number: index + 1)
                         }
                     }
@@ -77,7 +80,7 @@ struct ComposerView: View {
                 ScrollView {
                   VStack(alignment: .leading, spacing: 0) {
                     ForEach(suggestions, id: \.name) { command in
-                        Button { text = SlashCommands.completion(for: command) } label: {
+                        Button { draft.text = SlashCommands.completion(for: command) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("/" + (command.name.hasPrefix("/") ? String(command.name.dropFirst()) : command.name))
                                     .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -101,18 +104,25 @@ struct ComposerView: View {
                                                        : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
             layout {
                 HStack(spacing: 10) {
-                PhotosPicker(selection: $picked, maxSelectionCount: 8, matching: .images) {
+                // Not a PhotosPicker, which says nothing when it opens.
+                Button {
+                    photoPlace = draft.place
+                    showPhotos = true
+                } label: {
                     Image(systemName: "photo").font(.title3).frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("Add photos")
                 .disabled(disabled)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: { Image(systemName: "camera").font(.title3).frame(minWidth: 44, minHeight: 44) }
+                    Button {
+                        photoPlace = draft.place
+                        showCamera = true
+                    } label: { Image(systemName: "camera").font(.title3).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("Take a photo")
                         .disabled(disabled)
                 }
                 }
-                TextField("Message", text: $text, axis: .vertical)
+                TextField("Message", text: $draft.text, axis: .vertical)
                     .lineLimit(1...5)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
@@ -127,10 +137,15 @@ struct ComposerView: View {
         }
         .padding(.horizontal).padding(.vertical, 8)
         .background(.bar)
+        .onChange(of: chat.chatID, initial: true) {
+            draft.show(chat.chatID)
+            sendError = nil
+        }
+        .photosPicker(isPresented: $showPhotos, selection: $picked, maxSelectionCount: 8, matching: .images)
         .onChange(of: picked) { _, items in Task { await load(items) } }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { data in
-                if let data { photos.append(DraftPhoto(data)) }
+                if let data, let photoPlace { draft.add(data, to: photoPlace) }
                 showCamera = false
             }
             .ignoresSafeArea()
@@ -148,7 +163,7 @@ struct ComposerView: View {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 10))
                     .accessibilityLabel("Photo \(number)")
             }
-            Button { photos.remove(photo.id) } label: {
+            Button { draft.photos.remove(photo.id) } label: {
                 Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6))
             }
             .accessibilityLabel("Remove photo \(number)")
@@ -156,8 +171,10 @@ struct ComposerView: View {
     }
 
     private func load(_ items: [PhotosPickerItem]) async {
+        // Emptying the selection below comes through here too.
+        guard !items.isEmpty, let photoPlace else { return }
         for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self) { photos.append(DraftPhoto(data)) }
+            if let data = try? await item.loadTransferable(type: Data.self) { draft.add(data, to: photoPlace) }
         }
         picked = []
     }
@@ -165,19 +182,14 @@ struct ComposerView: View {
     private func send() async {
         sending = true
         defer { sending = false }
-        let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        sendError = await chat.send(message, photos: photos.data)
-        if sendError == nil {
-            text = ""
-            photos = []
-        }
-    }
-
-    /// Takes a queued message back into the box: its text after what is already typed, and its photos.
-    private func pullBack(_ id: String) async {
-        guard let pulled = await chat.pullBack(id, currentPhotos: photos.count) else { return }
-        text = text.isEmpty ? pulled.text : text + "\n" + pulled.text
-        photos += pulled.photos.map(DraftPhoto.init)
+        // The chat may be another one by the time the Mac answers, as after `/new`.
+        let origin = draft.place
+        let chatID = chat.chatID
+        let message = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let failure = await chat.send(message, photos: draft.photos.data)
+        if failure == nil { draft.sent(from: origin) }
+        // Another chat's box does not say why this one's message stayed.
+        if chat.chatID == chatID { sendError = failure }
     }
 }
 

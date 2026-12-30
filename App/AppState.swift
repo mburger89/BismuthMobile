@@ -88,6 +88,20 @@ final class AppState {
         let list = list
         chat.onChatListChanged = { Task { await list.refresh() } }
         chat.onChatSwitched = { [weak self] id in self?.path = [.chat(id)] }
+        watchPairing()
+    }
+
+    /// Drafts belong to the paired Mac's chats: they go with it, whether this phone unpaired or the Mac dropped it.
+    /// Another Mac can only be paired after that.
+    private func watchPairing() {
+        withObservationTracking { _ = connection.state } onChange: { [weak self] in
+            // The change is told before it is made, so look a turn later.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.connection.state == .notPaired { ComposerDraft.forgetAll() }
+                self.watchPairing()
+            }
+        }
     }
 
     // MARK: Launch

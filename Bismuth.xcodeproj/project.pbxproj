@@ -25,9 +25,11 @@
 		D2EEFA5C9576FB8C6DDA22CC /* DuoSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53ED4DA718C911EFF477E747 /* DuoSupport.swift */; };
 		DA3663306BC19F90418C0346 /* ChatsSplitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43EE2E5C98080FFD8E42B525 /* ChatsSplitView.swift */; };
 		E0AB999E0673372A964FA799 /* BismuthMobileKit in Frameworks */ = {isa = PBXBuildFile; productRef = BDC7393C4E079D8B006C893E /* BismuthMobileKit */; };
+		F498BFF96CB47E949447B00F /* ComposerDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B80CBF5D29424F6F0199E6 /* ComposerDraft.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		06B80CBF5D29424F6F0199E6 /* ComposerDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerDraft.swift; sourceTree = "<group>"; };
 		06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatListView.swift; sourceTree = "<group>"; };
 		14F1F9F5792DADD6C6F29EB4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		28818E6BE4E4DED9AE4F9BCE /* MessageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageViews.swift; sourceTree = "<group>"; };
@@ -83,6 +85,7 @@
 				06CF6BA0B214C00ECDCC21E7 /* ChatListView.swift */,
 				43EE2E5C98080FFD8E42B525 /* ChatsSplitView.swift */,
 				6D903E9C2D5E78552FB83EAB /* ChatView.swift */,
+				06B80CBF5D29424F6F0199E6 /* ComposerDraft.swift */,
 				7A303A4D489D33FC53279D2B /* ComposerView.swift */,
 				53ED4DA718C911EFF477E747 /* DuoSupport.swift */,
 				376A812FDF72BDFBFBA57883 /* Info.plist */,
@@ -196,6 +199,7 @@
 				1523DDEB1642A3B3BB4FF6C2 /* ChatListView.swift in Sources */,
 				C0E9CCE6FDE505DA38E4B3C1 /* ChatView.swift in Sources */,
 				DA3663306BC19F90418C0346 /* ChatsSplitView.swift in Sources */,
+				F498BFF96CB47E949447B00F /* ComposerDraft.swift in Sources */,
 				A7BEB6FE62AE2FC7A37B50C5 /* ComposerView.swift in Sources */,
 				D2EEFA5C9576FB8C6DDA22CC /* DuoSupport.swift in Sources */,
 				61502DBE994048E0648DA4B9 /* MessageViews.swift in Sources */,
